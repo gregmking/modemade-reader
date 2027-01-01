@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.drawable.AdaptiveIconDrawable
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -49,8 +50,7 @@ class AppTest {
     }
 
     @Test fun `each tab opens its page`() {
-        rule.onNodeWithText(text(R.string.new_empty)).assertIsDisplayed()
-        draw("new-empty")
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(text(R.string.sites_empty)).fetchSemanticsNodes().isNotEmpty() }
         tab(R.string.tab_saved).performClick()
         rule.onNodeWithText(text(R.string.saved_empty)).assertIsDisplayed()
         draw("saved-empty")
@@ -63,7 +63,7 @@ class AppTest {
         tab(R.string.tab_sites).performClick()
         rule.waitForIdle()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
-        rule.onNodeWithText(text(R.string.new_empty)).assertIsDisplayed()
+        tab(R.string.tab_new).assertIsSelected()
         assertFalse(rule.activity.isFinishing)
         rule.runOnUiThread { assertFalse(rule.activity.onBackPressedDispatcher.hasEnabledCallbacks()) }
     }

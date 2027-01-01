@@ -14,9 +14,68 @@
     <string name="sites_empty">No sites yet</string>
     <string name="sites_empty_detail">Add the ones you like to read.</string>
 
-    <string name="search_hint">Search</string>
+    <string name="checking">Checking your sites…</string>
+
+    <string name="search_hint">Search or add a link</string>
     <string name="search_nothing">Nothing found</string>
     <string name="search_nothing_detail">Try other words.</string>
+
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="earlier">Earlier</string>
+    <string name="just_now">Just now</string>
+
+    <string name="save">Save</string>
+    <string name="unsave">Remove from Saved</string>
+    <string name="mark_read">Mark as read</string>
+    <string name="mark_unread">Mark as unread</string>
+    <string name="mark_all_read">Mark all read</string>
+    <string name="all_read">All marked as read</string>
+    <string name="undo">Undo</string>
+    <string name="share">Share</string>
+    <string name="open_site">Go to site</string>
+    <string name="is_saved">Saved</string>
+    <string name="is_read">Read</string>
+
+    <string name="add_site">Add site</string>
+    <string name="finding">Looking for the site…</string>
+    <string name="site">Site</string>
+    <string name="follow">Follow</string>
+    <string name="following">Following</string>
+    <string name="open">Open</string>
+    <string name="this_page">This page</string>
+    <string name="open_in_browser">Open in browser</string>
+    <string name="more_sites">More sites</string>
+    <string name="import_list">Import a list of sites</string>
+    <string name="no_feed">This site can’t be followed</string>
+    <string name="no_feed_detail">It doesn’t have a feed.</string>
+    <string name="unreachable">Couldn’t reach the site</string>
+    <string name="unreachable_detail">Check the address and your connection.</string>
+    <string name="unfollow">Unfollow</string>
+    <string name="unfollow_title">Unfollow %1$s?</string>
+    <string name="unfollow_detail">Articles you saved stay.</string>
+    <string name="unfollowed">%1$s unfollowed</string>
+    <string name="cancel">Cancel</string>
+    <string name="site_read">Up to date</string>
+    <string name="site_failing">Couldn’t update</string>
+    <plurals name="site_unread">
+        <item quantity="one">%1$d new</item>
+        <item quantity="other">%1$d new</item>
+    </plurals>
+    <plurals name="site_count">
+        <item quantity="one">%1$d site</item>
+        <item quantity="other">%1$d sites</item>
+    </plurals>
+    <plurals name="sites_added">
+        <item quantity="one">%1$d site added</item>
+        <item quantity="other">%1$d sites added</item>
+    </plurals>
+    <string name="sites_known">You already follow these sites</string>
+    <string name="import_empty">There are no sites in this list</string>
+    <string name="import_failed">This file can’t be read</string>
+    <string name="exported">Sites exported</string>
+    <string name="export_failed">Couldn’t save the file</string>
+    <string name="export_name">Reader sites.opml</string>
 
     <string name="back">Back</string>
     <string name="clear">Clear</string>
@@ -28,9 +87,12 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="library">Library</string>
+    <string name="import_sites">Import sites</string>
+    <string name="export_sites">Export sites</string>
     <string name="about">About</string>
     <string name="licenses">Open-source licenses</string>
     <string name="feedback">Send feedback</string>
     <string name="privacy">Privacy</string>
-    <string name="link_failed">No app can open this link.</string>
+    <string name="link_failed">No app can open this link</string>
 </resources>

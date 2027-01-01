@@ -2,7 +2,7 @@
 
 Follow the sites you read, and save articles for later. For Android 13 and newer, in three looks: Pixel, Nothing and Samsung One UI. No account, and nothing in between you and the sites.
 
-It is being built, and there is no release yet. So far it has its three tabs, its settings and its looks.
+It is being built, and there is no release yet. So far it follows sites and lists what is new on them, and articles open in the browser. It finds the feed of a site from any address on it, and can import and export lists of sites (OPML).
 
 ## Build
 
