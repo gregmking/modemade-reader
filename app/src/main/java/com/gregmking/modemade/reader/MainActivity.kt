@@ -1,5 +1,7 @@
 package com.gregmking.modemade.reader
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
@@ -9,6 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gregmking.modemade.design.api.FoldAwareWindow
 import com.gregmking.modemade.design.api.ModemadeTheme
@@ -22,18 +26,26 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val settings: SettingsViewModel by viewModels()
     private val model: ReaderViewModel by viewModels()
+    /** An article to open, from the sheet that saves from other apps. */
+    private var wanted by mutableStateOf<Long?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handOverLaunch(SelectedSkin)
         waitForTheme()
+        if (savedInstanceState == null) wanted = articleIn(intent)
         setContent {
             val theme by settings.theme.collectAsStateWithLifecycle()
             ModemadeTheme(SelectedSkin, theme ?: ThemeMode.System) {
-                PlatformHaptics { FoldAwareWindow { ReaderScreen(model, theme ?: ThemeMode.System, settings::setTheme) } }
+                PlatformHaptics { FoldAwareWindow { ReaderScreen(model, theme ?: ThemeMode.System, settings::setTheme, wanted = wanted, onWanted = { wanted = null }) } }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        articleIn(intent)?.let { wanted = it }
     }
 
     override fun onStart() {
@@ -59,5 +71,12 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    private companion object { const val FIRST_FRAME_LIMIT_MS = 1_500L }
+    companion object {
+        private const val FIRST_FRAME_LIMIT_MS = 1_500L
+        private const val ARTICLE = "article"
+        private fun articleIn(intent: Intent): Long? = intent.getLongExtra(ARTICLE, 0).takeIf { it > 0 }
+
+        /** Reader with that article open. */
+        fun openArticle(context: Context, id: Long): Intent = Intent(context, MainActivity::class.java).putExtra(ARTICLE, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    }
 }

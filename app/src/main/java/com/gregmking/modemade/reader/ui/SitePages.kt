@@ -97,7 +97,7 @@ internal fun SitePage(id: Long, model: ReaderViewModel, actions: ArticleActions,
 
 /** What is at the address that was typed. */
 @Composable
-internal fun FindingPage(finding: Finding, sites: List<ListedSite>, follow: (FoundSite) -> Unit, openSite: (Long) -> Unit, openPage: (String) -> Unit, import: () -> Unit) {
+internal fun FindingPage(finding: Finding, sites: List<ListedSite>, follow: (FoundSite) -> Unit, openSite: (Long) -> Unit, openPage: (String) -> Unit, savePage: (String) -> Unit, import: () -> Unit) {
     val list = rememberLazyListState()
     LazyColumn(Modifier.fillMaxSize(), list, pagePadding()) {
         when (finding) {
@@ -109,11 +109,11 @@ internal fun FindingPage(finding: Finding, sites: List<ListedSite>, follow: (Fou
                     PlatformSection(stringResource(R.string.site))
                     FoundSite(finding.site, followed != null, { follow(finding.site) }) { followed?.let { openSite(it.id) } }
                 }
-                page(finding.address, openPage)
+                page(finding.address, openPage, savePage)
             }
             is Finding.NoFeed -> {
                 item("none") { AppStatus(StatusKind.Empty, stringResource(R.string.no_feed), detail = stringResource(R.string.no_feed_detail)) }
-                page(finding.address, openPage)
+                page(finding.address, openPage, savePage)
             }
             is Finding.Unreachable -> item("none") { AppStatus(StatusKind.Error, stringResource(R.string.unreachable), detail = stringResource(R.string.unreachable_detail)) }
         }
@@ -124,9 +124,12 @@ internal fun FindingPage(finding: Finding, sites: List<ListedSite>, follow: (Fou
     }
 }
 
-private fun LazyListScope.page(address: String, open: (String) -> Unit) = item("page") {
+private fun LazyListScope.page(address: String, open: (String) -> Unit, save: (String) -> Unit) = item("page") {
     PlatformSection(stringResource(R.string.this_page))
-    AppRowGroup({ AppListRow(stringResource(R.string.open_in_browser), leading = { AppSymbol(UiSymbol.OpenLink) }, groupPosition = it, onClick = { open(address) }) })
+    AppRowGroup(
+        { AppListRow(stringResource(R.string.save_page), leading = { AppSymbol(UiSymbol.Bookmark) }, groupPosition = it, onClick = { save(address) }) },
+        { AppListRow(stringResource(R.string.open_in_browser), leading = { AppSymbol(UiSymbol.OpenLink) }, groupPosition = it, onClick = { open(address) }) },
+    )
 }
 
 @Composable
