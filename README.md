@@ -2,7 +2,7 @@
 
 Follow the sites you read, and save articles for later. For Android 13 and newer, in three looks: Pixel, Nothing and Samsung One UI. No account, and nothing in between you and the sites.
 
-It is being built, and there is no release yet. So far it follows sites, lists what is new on them, saves pages from any app to read offline, and reads articles aloud with the voice of the phone, also with the screen off. It finds the feed of a site from any address on it, and can import and export lists of sites (OPML).
+It is being built, and there is no release yet. So far it follows sites, lists what is new on them, saves pages from any app to read offline, and reads articles aloud with the voice of the phone, also with the screen off. Search covers the whole library, including the text, and each site can notify about new articles. It finds the feed of a site from any address on it, and can import and export lists of sites (OPML).
 
 ## Build
 

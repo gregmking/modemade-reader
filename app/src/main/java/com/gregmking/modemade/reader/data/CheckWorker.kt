@@ -21,10 +21,12 @@ class CheckWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val repository: ReaderRepository,
     private val texts: TextWork,
+    private val notifier: Notifier,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val result = repository.check()
         texts.start()
+        notifier.tell(result.newIds)
         // A site that is down is normal. All of them at once is more likely the connection.
         return if (result.sites > 0 && result.failed == result.sites && runAttemptCount < 3) Result.retry() else Result.success()
     }

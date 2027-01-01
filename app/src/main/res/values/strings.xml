@@ -49,6 +49,17 @@
     <string name="watch_video">Watch the video</string>
     <string name="continue_reading">Continue</string>
     <string name="next_saved">Next in Saved</string>
+    <string name="notify">Notify</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="notify_blocked">Notifications are off for Reader</string>
+    <string name="from_sites">From your sites</string>
+    <string name="in_text">Found in the text</string>
+    <string name="new_articles">New articles</string>
+    <plurals name="new_articles_count">
+        <item quantity="one">%1$d new article</item>
+        <item quantity="other">%1$d new articles</item>
+    </plurals>
     <string name="listen">Listen</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>

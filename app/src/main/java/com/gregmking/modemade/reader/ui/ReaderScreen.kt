@@ -133,7 +133,14 @@ internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (T
         LaunchedEffect(search) { snapshotFlow { search.field.text.toString() }.collect(model::find) }
         AppSearchPage(search, stringResource(R.string.search_hint), stringResource(R.string.back), stringResource(R.string.clear), onSearch = {}) {
             val finding by model.finding.collectAsStateWithLifecycle()
-            if (finding == Finding.None && search.field.text.isNotBlank()) EmptyPage(R.string.search_nothing, R.string.search_nothing_detail)
+            val found by model.found.collectAsStateWithLifecycle()
+            val typed = search.field.text.toString().trim()
+            val named = if (finding == Finding.None && typed.isNotEmpty()) sites.orEmpty().filter { it.site.title.contains(typed, ignoreCase = true) } else emptyList()
+            val library = found
+            if (finding == Finding.None && typed.isNotEmpty()) {
+                if (library != null && library.isEmpty && named.isEmpty()) EmptyPage(R.string.search_nothing, R.string.search_nothing_detail)
+                else if (library != null) FoundPage(library, named, { search.close(); nav.open(Place(Place.Page.Article, it)) }, { search.close(); nav.open(Place(Place.Page.Site, it)) })
+            }
             else FindingPage(finding, sites.orEmpty(), model::follow, { search.close(); nav.open(Place(Place.Page.Site, it)) }, ::openPage, { search.close(); model.save(it) }, import)
         }
         more?.let { listed ->

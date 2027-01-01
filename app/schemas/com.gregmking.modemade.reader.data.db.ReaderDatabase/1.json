@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "face4aface02f2687d17ec9d17354b5c",
+    "identityHash": "5eaa0e181cd1dda5871e81f37329d8b5",
     "entities": [
       {
         "tableName": "sites",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `feedUrl` TEXT NOT NULL, `title` TEXT NOT NULL, `pageUrl` TEXT, `iconUrl` TEXT, `addedAt` INTEGER NOT NULL, `checkedAt` INTEGER, `isFailing` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `feedUrl` TEXT NOT NULL, `title` TEXT NOT NULL, `pageUrl` TEXT, `iconUrl` TEXT, `addedAt` INTEGER NOT NULL, `checkedAt` INTEGER, `isFailing` INTEGER NOT NULL, `isNotifying` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -50,6 +50,12 @@
           {
             "fieldPath": "isFailing",
             "columnName": "isFailing",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isNotifying",
+            "columnName": "isNotifying",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -261,7 +267,7 @@
       },
       {
         "tableName": "article_texts",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`articleId` INTEGER NOT NULL, `json` TEXT NOT NULL, PRIMARY KEY(`articleId`), FOREIGN KEY(`articleId`) REFERENCES `articles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`articleId` INTEGER NOT NULL, `json` TEXT NOT NULL, `plain` TEXT NOT NULL, PRIMARY KEY(`articleId`), FOREIGN KEY(`articleId`) REFERENCES `articles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "articleId",
@@ -272,6 +278,12 @@
           {
             "fieldPath": "json",
             "columnName": "json",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "plain",
+            "columnName": "plain",
             "affinity": "TEXT",
             "notNull": true
           }
@@ -294,6 +306,39 @@
               "id"
             ]
           }
+        ]
+      },
+      {
+        "tableName": "article_words",
+        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`plain` TEXT NOT NULL, tokenize=unicode61, content=`article_texts`)",
+        "fields": [
+          {
+            "fieldPath": "plain",
+            "columnName": "plain",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": []
+        },
+        "ftsVersion": "FTS4",
+        "ftsOptions": {
+          "tokenizer": "unicode61",
+          "tokenizerArgs": [],
+          "contentTable": "article_texts",
+          "languageIdColumnName": "",
+          "matchInfo": "FTS4",
+          "notIndexedColumns": [],
+          "prefixSizes": [],
+          "preferredOrder": "ASC"
+        },
+        "contentSyncTriggers": [
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_article_words_BEFORE_UPDATE BEFORE UPDATE ON `article_texts` BEGIN DELETE FROM `article_words` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_article_words_BEFORE_DELETE BEFORE DELETE ON `article_texts` BEGIN DELETE FROM `article_words` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_article_words_AFTER_UPDATE AFTER UPDATE ON `article_texts` BEGIN INSERT INTO `article_words`(`docid`, `plain`) VALUES (NEW.`rowid`, NEW.`plain`); END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_article_words_AFTER_INSERT AFTER INSERT ON `article_texts` BEGIN INSERT INTO `article_words`(`docid`, `plain`) VALUES (NEW.`rowid`, NEW.`plain`); END"
         ]
       },
       {
@@ -336,7 +381,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'face4aface02f2687d17ec9d17354b5c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5eaa0e181cd1dda5871e81f37329d8b5')"
     ]
   }
 }

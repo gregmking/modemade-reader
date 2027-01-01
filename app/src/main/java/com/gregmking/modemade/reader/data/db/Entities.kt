@@ -2,6 +2,8 @@ package com.gregmking.modemade.reader.data.db
 
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Fts4
+import androidx.room.FtsOptions
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
@@ -18,6 +20,8 @@ data class Site(
     val checkedAt: Long? = null,
     /** Its last check didn't work. */
     val isFailing: Boolean = false,
+    /** New articles are told about. */
+    val isNotifying: Boolean = false,
 )
 
 /**
@@ -68,7 +72,17 @@ data class Article(
 
 /** The text of an article, as JSON of `data.article.Text`. Apart from [Article], so that lists never load it. */
 @Entity(tableName = "article_texts", foreignKeys = [ForeignKey(Article::class, ["id"], ["articleId"], onDelete = ForeignKey.CASCADE)])
-data class ArticleText(@PrimaryKey val articleId: Long, val json: String)
+data class ArticleText(
+    @PrimaryKey val articleId: Long,
+    val json: String,
+    /** The same as plain words, for searching. */
+    val plain: String = "",
+)
+
+/** The index over [ArticleText.plain]. Room keeps it up to date as long as texts aren't replaced but updated. */
+@Fts4(contentEntity = ArticleText::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
+@Entity(tableName = "article_words")
+data class ArticleWords(val plain: String)
 
 /** HTML that came with a feed, until it has been read into an [ArticleText]. */
 @Entity(tableName = "feed_texts", foreignKeys = [ForeignKey(Article::class, ["id"], ["articleId"], onDelete = ForeignKey.CASCADE)])

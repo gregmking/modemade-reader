@@ -5,6 +5,8 @@ import android.net.Uri
 import android.util.Xml
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gregmking.modemade.reader.data.Found
+import com.gregmking.modemade.reader.data.Notifier
 import com.gregmking.modemade.reader.data.ReaderRepository
 import com.gregmking.modemade.reader.data.TextWork
 import com.gregmking.modemade.reader.data.article.ArticleLoader
@@ -78,6 +80,7 @@ class ReaderViewModel @Inject constructor(
     private val loader: ArticleLoader,
     private val texts: TextWork,
     val listening: Listening,
+    private val notifier: Notifier,
     private val clock: Clock,
     @ApplicationContext private val context: Context,
     /** What someone asked for is finished, also when they leave. */
@@ -95,6 +98,9 @@ class ReaderViewModel @Inject constructor(
 
     private val _finding = MutableStateFlow<Finding>(Finding.None)
     val finding: StateFlow<Finding> = _finding.asStateFlow()
+    /** What the library has for the words that were typed, or null before it was searched. */
+    private val _found = MutableStateFlow<Found?>(null)
+    val found: StateFlow<Found?> = _found.asStateFlow()
     private var look: Job? = null
 
     private val _happened = MutableSharedFlow<Happened>(extraBufferCapacity = 8)
@@ -118,7 +124,14 @@ class ReaderViewModel @Inject constructor(
     /** Looks for the site at what was typed, once the typing pauses. */
     fun find(text: String) {
         look?.cancel()
-        val url = addressIn(text) ?: return run { _finding.value = Finding.None }
+        val url = addressIn(text)
+        if (url == null) {
+            _finding.value = Finding.None
+            if (text.isBlank()) { _found.value = null; return }
+            look = viewModelScope.launch { delay(SEARCH_MS); _found.value = repository.search(text) }
+            return
+        }
+        _found.value = null
         _finding.value = Finding.Looking
         look = viewModelScope.launch {
             delay(TYPING_MS)
@@ -133,7 +146,13 @@ class ReaderViewModel @Inject constructor(
     fun follow(site: FoundSite) { scope.launch { repository.follow(site); texts.start() } }
     fun unfollow(site: Site) { scope.launch { repository.unfollow(site.id); _happened.emit(Happened.Unfollowed(site.title)) } }
 
-    fun setRead(id: Long, isRead: Boolean) { scope.launch { repository.setRead(id, isRead) } }
+    /** False if the phone doesn't let Reader tell anything. */
+    fun setNotifying(siteId: Long, isOn: Boolean): Boolean {
+        if (isOn && !notifier.isAllowed) return false
+        scope.launch { repository.setNotifying(siteId, isOn) }
+        return true
+    }
+    fun setRead(id: Long, isRead: Boolean) { scope.launch { repository.setRead(id, isRead); if (isRead) notifier.forget(listOf(id)) } }
     fun setSaved(id: Long, isSaved: Boolean) {
         scope.launch {
             val before = repository.articleNow(id) ?: return@launch
@@ -160,7 +179,7 @@ class ReaderViewModel @Inject constructor(
 
     /** Gets the text of an article that is open. It goes on when they leave. [again] asks the site once more. False if there is nothing more. */
     suspend fun load(id: Long, again: Boolean = false): Boolean = scope.async { if (again) loader.loadAgain(id) else loader.load(id) }.await()
-    fun readAll() { scope.launch { repository.readAll().takeIf { it.isNotEmpty() }?.let { _happened.emit(Happened.AllRead(it)) } } }
+    fun readAll() { scope.launch { notifier.forget(null); repository.readAll().takeIf { it.isNotEmpty() }?.let { _happened.emit(Happened.AllRead(it)) } } }
     fun unreadAgain(ids: List<Long>) { scope.launch { repository.unreadAgain(ids) } }
 
     fun import(from: Uri) {
@@ -188,6 +207,7 @@ class ReaderViewModel @Inject constructor(
 
     private companion object {
         const val TYPING_MS = 500L
+        const val SEARCH_MS = 150L
         const val STALE_MS = 15 * 60_000L
         const val AWAY_MS = 30 * 60_000L
     }
