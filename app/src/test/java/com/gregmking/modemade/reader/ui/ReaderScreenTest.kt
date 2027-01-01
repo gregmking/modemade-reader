@@ -3,6 +3,7 @@ package com.gregmking.modemade.reader.ui
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -108,7 +109,7 @@ class ReaderScreenTest {
         // The screen still reads the database, and needs this thread to stop doing so.
         val reading = model.viewModelScope.coroutineContext.job
         reading.cancel()
-        rule.waitUntil(10_000) { reading.isCompleted }
+        rule.waitUntil(10_000) { shadowOf(Looper.getMainLooper()).idle(); reading.isCompleted }
         server.close(); db.close(); SingletonImageLoader.reset()
     }
 
