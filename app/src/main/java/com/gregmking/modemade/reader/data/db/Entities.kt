@@ -58,6 +58,8 @@ data class Article(
     /** Where that is: the piece at the top of the screen, and how far into it in pixels. */
     val place: Int = 0,
     val placeOffset: Int = 0,
+    /** The sentence someone stopped listening at, or 0. */
+    val heard: Int = 0,
     /** As its page says, such as "en-US". */
     val language: String? = null,
 ) {

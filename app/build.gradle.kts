@@ -19,6 +19,8 @@ android {
     buildTypes { release { proguardFiles("proguard-rules.pro") } }
     // A real Android with a browser component, for what the other tests can't run.
     testOptions { managedDevices.localDevices { create("readerApi34") { device = "Pixel 6"; apiLevel = 34; systemImageSource = "aosp-atd" } } }
+    // What both kinds of tests use.
+    sourceSets { for (tests in listOf("test", "androidTest")) getByName(tests).kotlin.directories += "src/sharedTest/java" }
     buildFeatures { buildConfig = true } // the version, for Settings and for how the app names itself to sites
     packaging {
         // Read only by kotlin-reflect and the coroutines debug agent, neither of which the app uses.
@@ -69,6 +71,9 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.session)
+    implementation(libs.kotlinx.coroutines.guava)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

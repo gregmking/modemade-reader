@@ -5,6 +5,7 @@ import androidx.datastore.core.IOException
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.gregmking.modemade.design.api.ReadingFont
@@ -40,7 +41,12 @@ class ReaderSettings @Inject constructor(private val store: DataStore<Preference
         store.edit { it[FONT] = look.font.name; it[SIZE] = look.size; it[SPACING] = look.spacing.name; it[PAGE] = look.page.name }
     }
 
+    /** How fast articles are read aloud. */
+    val speed: Flow<Float> = all.map { it[SPEED]?.coerceIn(0.5f, 3f) ?: 1f }.distinctUntilChanged()
+    suspend fun setSpeed(speed: Float) { store.edit { it[SPEED] = speed } }
+
     private companion object {
+        val SPEED = floatPreferencesKey("listening_speed")
         val THEME = stringPreferencesKey("theme")
         val FONT = stringPreferencesKey("reading_font")
         val SIZE = intPreferencesKey("reading_size")

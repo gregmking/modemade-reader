@@ -19,6 +19,10 @@ import com.gregmking.modemade.reader.data.article.Extractor
 import com.gregmking.modemade.reader.data.article.WebViewExtractor
 import com.gregmking.modemade.reader.data.db.ReaderDao
 import com.gregmking.modemade.reader.data.db.ReaderDatabase
+import com.gregmking.modemade.reader.listening.Listening
+import com.gregmking.modemade.reader.listening.ListeningControl
+import com.gregmking.modemade.reader.listening.PhoneVoice
+import com.gregmking.modemade.reader.listening.Voices
 import com.gregmking.modemade.web.HttpsFirst
 import dagger.Module
 import dagger.Provides
@@ -69,6 +73,12 @@ object AppModule {
 
     @Provides
     fun texts(work: TextWork.Background): TextWork = work
+
+    @Provides
+    fun listening(control: ListeningControl): Listening = control
+
+    @Provides
+    fun voices(@ApplicationContext context: Context): Voices = Voices { PhoneVoice(context, it) }
 
     /** One client for feeds, pages and pictures. */
     @Provides @Singleton

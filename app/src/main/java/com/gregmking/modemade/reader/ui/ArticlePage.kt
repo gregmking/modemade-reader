@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +81,7 @@ import com.gregmking.modemade.design.api.TextRole
 import com.gregmking.modemade.design.api.TextTone
 import com.gregmking.modemade.design.api.UiSymbol
 import com.gregmking.modemade.design.api.decisions
+import com.gregmking.modemade.design.api.words
 import com.gregmking.modemade.reader.PlatformSection
 import com.gregmking.modemade.reader.R
 import com.gregmking.modemade.reader.ReaderViewModel
@@ -87,6 +89,7 @@ import com.gregmking.modemade.reader.data.article.Block
 import com.gregmking.modemade.reader.data.article.Span
 import com.gregmking.modemade.reader.data.article.Text
 import com.gregmking.modemade.reader.data.db.ListedArticle
+import com.gregmking.modemade.reader.listening.Heard
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
@@ -107,6 +110,10 @@ internal fun ArticlePage(
     var isChoosingLook by rememberSaveable { mutableStateOf(false) }
     val isSpoken = rememberScreenReader()
     val hiding = remember { HidesAsItScrolls() }
+    val listening = model.listening
+    val heard = listening.now.collectAsStateWithLifecycle().value?.takeIf { it.article.id == id }
+    var isChoosingSpeed by rememberSaveable { mutableStateOf(false) }
+    val shownBlocks = remember { ShownBlocks() }
     // Filled in by the list once it is there.
     var progress by remember { mutableStateOf<(() -> Float)?>(null) }
     LaunchedEffect(id) { model.setRead(id, true) }
@@ -125,19 +132,27 @@ internal fun ArticlePage(
             }) {
                 val shown = listed
                 // Both are there before the list is made, so that it starts where someone stopped.
-                if (shown != null && text !== Unread) ArticleText(shown, text, hasFailed, { hasFailed = false }, look, model, actions, saved, openPage, openSite, openNext, back) { progress = it }
+                if (shown != null && text !== Unread) ArticleText(shown, text, hasFailed, { hasFailed = false }, look, model, actions, saved, openPage, openSite, openNext, back, heard, shownBlocks) { progress = it }
             }
             val shown = listed
-            if (shown != null) AnimatedVisibility(hiding.isShown || isSpoken, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
-                enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
+            val place = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)
+            val enter = fadeIn() + slideInVertically { it / 2 }
+            val exit = fadeOut() + slideOutVertically { it / 2 }
+            if (shown != null) AnimatedVisibility(heard == null && (hiding.isShown || isSpoken), place, enter = enter, exit = exit) {
                 val isSaved = shown.article.savedAt != null
+                val hasWords = remember(text) { text?.blocks.orEmpty().any { !it.drawnToRead()?.words.isNullOrBlank() } }
                 AppArticleToolbar(listOf(
                     PlayerAction(stringResource(R.string.text_settings), UiSymbol.TextSettings, { isChoosingLook = true }, name = stringResource(R.string.text)),
                     PlayerAction(stringResource(if (isSaved) R.string.unsave else R.string.save), if (isSaved) UiSymbol.BookmarkFilled else UiSymbol.Bookmark, { actions.setSaved(id, !isSaved) }, checked = isSaved, name = stringResource(if (isSaved) R.string.is_saved else R.string.save)),
                     PlayerAction(stringResource(R.string.share), UiSymbol.Share, { share(shown) }),
-                ))
+                ), listen = if (hasWords) PlayerAction(stringResource(R.string.listen), UiSymbol.Headphones, { listening.start(id, shownBlocks.now()) }) else null)
             }
+            // What it last said stays while it leaves.
+            var last by remember { mutableStateOf(heard) }
+            if (heard != null) last = heard
+            AnimatedVisibility(heard != null, place.padding(horizontal = 12.dp), enter = enter, exit = exit) { last?.let { ListeningPlayer(it, listening) { isChoosingSpeed = true } } }
         }
+        if (isChoosingSpeed && heard != null) SpeedPanel(heard.speed, listening::setSpeed) { isChoosingSpeed = false }
         if (isChoosingLook) LookPanel(look, setLook) { isChoosingLook = false }
     }
 }
@@ -157,13 +172,15 @@ internal fun LookPanel(look: ReadingLook, setLook: (ReadingLook) -> Unit, close:
 @Composable
 private fun ArticleText(
     listed: ListedArticle, text: Text?, hasFailed: Boolean, retry: () -> Unit, look: ReadingLook, model: ReaderViewModel, actions: ArticleActions, saved: List<ListedArticle>?,
-    openPage: (String) -> Unit, openSite: (Long) -> Unit, openNext: (Long) -> Unit, back: () -> Unit, onProgress: ((() -> Float)?) -> Unit,
+    openPage: (String) -> Unit, openSite: (Long) -> Unit, openNext: (Long) -> Unit, back: () -> Unit, heard: Heard?, shownBlocks: ShownBlocks, onProgress: ((() -> Float)?) -> Unit,
 ) {
     val article = listed.article
     val scope = rememberCoroutineScope()
     val isFinished = article.progress >= READ
     val list = rememberLazyListState(if (isFinished) 0 else article.place, if (isFinished) 0 else article.placeOffset)
     AppPageScroll(list)
+    SideEffect { shownBlocks.list = list }
+    heard?.let { FollowsTheVoice(it, list) }
     var isAgain by remember { mutableStateOf(false) }
     var isAll by remember { mutableStateOf(false) }
     val blocks = remember(text) { text?.blocks?.map { it.drawn() } }
@@ -195,7 +212,7 @@ private fun ArticleText(
                     items(blocks.orEmpty().size, contentType = { blocks!![it]::class }) { at ->
                         val block = text.blocks.getOrNull(at)
                         if (block is Block.Video) AppArticleBlock(ArticleBlock.Paragraph(listOf(ArticleSpan(stringResource(R.string.watch_video), link = block.url))), look, onLink = openPage)
-                        else AppArticleBlock(blocks!![at], look, onLink = openPage)
+                        else AppArticleBlock(blocks!![at], look, onLink = openPage, isListening = heard != null, spoken = heard?.sentence?.takeIf { it.block == at }?.let { it.from until it.to })
                     }
                     if (blocks.isNullOrEmpty()) article.summary?.let { item("summary") { AppArticleBlock(ArticleBlock.Paragraph(listOf(ArticleSpan(it))), look) } }
                     item("end") {
@@ -318,6 +335,9 @@ private fun PartialNotice(hasStart: Boolean, isTrying: Boolean, isAll: Boolean, 
 
 private fun Span.drawn() = ArticleSpan(text, strong, emphasis, code, link)
 private fun List<Span>.drawn() = map { it.drawn() }
+
+/** Null for what isn't read aloud although it has words. */
+internal fun Block.drawnToRead(): ArticleBlock? = if (this is Block.Video) null else drawn()
 
 internal fun Block.drawn(): ArticleBlock = when (this) {
     is Block.Paragraph -> ArticleBlock.Paragraph(text.drawn())
