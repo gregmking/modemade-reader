@@ -12,6 +12,9 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -97,6 +100,7 @@ import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -189,6 +193,22 @@ class ReaderScreenTest {
         // A panel, a dialog and the search each have a window of their own.
         val windows = rule.onAllNodes(isDialog())
         (if (windows.fetchSemanticsNodes().isEmpty()) rule.onAllNodes(isRoot()).onFirst() else windows.onLast()).captureToImage().asAndroidBitmap().keep(name)
+        assertUsable(name)
+    }
+
+    /** All that can be pressed has a name to read out, and room for a finger. What the edge of a list cuts is left out. */
+    private fun assertUsable(screen: String) {
+        val least = 48 * rule.activity.resources.displayMetrics.density - 1
+        for (node in rule.onAllNodes(hasClickAction()).fetchSemanticsNodes()) {
+            // A link within a text is read, and offered, as part of it.
+            if (node.config.any { it.key.name == "LinkTestMarker" }) continue
+            val said = node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + listOfNotNull(node.config.getOrNull(SemanticsProperties.EditableText)?.text, node.config.getOrNull(SemanticsActions.OnClick)?.label)
+            assertTrue("$screen: something at ${node.boundsInRoot} has no name", said.any { it.isNotBlank() })
+            val seen = node.boundsInRoot
+            if (seen.width < node.size.width - 1 || seen.height < node.size.height - 1) continue
+            val touch = node.touchBoundsInRoot
+            assertTrue("$screen: $said is small: $touch", touch.width >= least && touch.height >= least)
+        }
     }
     private fun both(name: String) { draw(name); theme = ThemeMode.Dark; draw("$name-dark"); theme = ThemeMode.Light; rule.waitForIdle() }
 
@@ -477,6 +497,33 @@ class ReaderScreenTest {
         rule.onNodeWithContentDescription(text(R.string.back)).performClick()
         waitFor(text(R.string.tab_saved))
         draw("saved-large")
+    }
+
+    @Test fun `the lists and a site can be read in the largest text`() {
+        RuntimeEnvironment.setFontScale(2f)
+        fill(); show()
+        waitFor("The small phone")
+        draw("new-large")
+        button(R.string.tab_sites).performClick()
+        waitFor("9to5Google")
+        draw("sites-large")
+        rule.onNodeWithText("9to5Google").performClick()
+        waitFor(text(R.string.notify))
+        draw("site-large")
+    }
+
+    @Test fun `settings can be read in the largest text`() {
+        RuntimeEnvironment.setFontScale(2f)
+        fill(); openSettings()
+        draw("settings-large")
+    }
+
+    @Test fun `text settings can be used in the largest text`() {
+        RuntimeEnvironment.setFontScale(2f)
+        openQuadrantids()
+        rule.onNodeWithContentDescription(text(R.string.text_settings)).performClick()
+        waitFor(text(R.string.text_serif))
+        draw("text-settings-large")
     }
 
     @Test fun `with a screen reader the toolbar stays`() {

@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.room)
+    alias(libs.plugins.baselineprofile)
     // SDK levels, skins, build types and checkSkinIsolation: see modemade-ui/build-logic.
     id("modemade.app")
 }
@@ -31,6 +32,12 @@ android {
 // Each database version's schema is kept in the repo, so migrations can be checked against it.
 room { schemaDirectory("$projectDir/schemas") }
 
+// Recorded by the :baselineprofile module and committed, one per skin. Builds use the committed files.
+baselineProfile {
+    // Lays out the dex files so the classes startup needs load first.
+    dexLayoutOptimization = true
+}
+
 // The screens the tests draw, one folder per skin.
 tasks.withType<Test>().configureEach {
     val skin = android.productFlavors.first { it.name in name.lowercase() }.name
@@ -41,6 +48,8 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
     implementation("com.gregmking.modemade:common")
     implementation("com.gregmking.modemade:web")
     implementation(libs.androidx.core.ktx)

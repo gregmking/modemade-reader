@@ -14,3 +14,5 @@ Clone with `--recurse-submodules`, or run `git submodule update --init`. You nee
 The checks, and what must stay as it is, are in [AGENTS.md](AGENTS.md). CI runs the same ones on debug builds.
 
 Work on a branch and open a pull request to `main`. Never commit keys or signing files. Releases need the owner's decision.
+
+Startup profiles are recorded by the Baseline profile workflow and committed under `app/src/<skin>Release/generated`. Release builds are made only for a release, by the Release check workflow, which signs and publishes nothing.

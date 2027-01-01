@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -99,12 +100,15 @@ internal fun SitePage(id: Long, model: ReaderViewModel, actions: ArticleActions,
                 site?.let { shown ->
                     item("head") {
                         PlatformSiteHead(shown.title, plainAddress(shown.pageUrl ?: shown.feedUrl), siteIcon(shown.iconUrl)) {
-                            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                                AppButton(stringResource(R.string.following), { isLeaving = true }, Modifier.weight(1f), ButtonKind.Secondary, icon = { AppSymbol(UiSymbol.Check) })
-                                val state = stringResource(if (shown.isNotifying) R.string.on else R.string.off)
-                                AppButton(stringResource(R.string.notify), { setNotifying(!shown.isNotifying) }, Modifier.weight(1f).semantics { stateDescription = state },
+                            val state = stringResource(if (shown.isNotifying) R.string.on else R.string.off)
+                            val following: @Composable (Modifier) -> Unit = { AppButton(stringResource(R.string.following), { isLeaving = true }, it, ButtonKind.Secondary, icon = { AppSymbol(UiSymbol.Check) }) }
+                            val notify: @Composable (Modifier) -> Unit = {
+                                AppButton(stringResource(R.string.notify), { setNotifying(!shown.isNotifying) }, it.semantics { stateDescription = state },
                                     if (shown.isNotifying) ButtonKind.Primary else ButtonKind.Secondary, icon = { AppSymbol(UiSymbol.Notify) })
                             }
+                            // Side by side there is no room for large words.
+                            if (LocalDensity.current.fontScale > 1.5f) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { following(Modifier.fillMaxWidth()); notify(Modifier.fillMaxWidth()) }
+                            else Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { following(Modifier.weight(1f)); notify(Modifier.weight(1f)) }
                         }
                     }
                     articles?.let { articlesByDay(it, now, actions, hasLead = false, showSite = false) }
