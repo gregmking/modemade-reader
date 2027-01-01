@@ -1,4 +1,4 @@
-# What needs a real Android: finding the article in a page with Android's own browser component.
+# What needs a real Android: finding the article in a page with Android's own browser component, and playing sound.
 name: Device tests
 
 on:
@@ -7,7 +7,9 @@ on:
     paths:
       - app/src/main/assets/**
       - app/src/main/java/com/gregmking/modemade/reader/data/article/**
+      - app/src/main/java/com/gregmking/modemade/reader/listening/**
       - app/src/androidTest/**
+      - app/src/sharedTest/**
       - app/build.gradle.kts
       - gradle/libs.versions.toml
       - .github/workflows/device-tests.yml

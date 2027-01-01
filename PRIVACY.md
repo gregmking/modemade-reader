@@ -10,6 +10,8 @@ Reader gets the text of new and saved articles ahead of time, and the pictures o
 
 If you choose Try again for an article that wasn't saved in full, Reader loads its page once the way a browser does, out of sight. Its scripts run then, and the site and others it works with can see the visit, as in any browser. Android may check the address with Google Safe Browsing. Cookies and everything else the page stored are deleted right after.
 
+When you listen to an article, its text goes to the voice chosen in Android's settings, which reads it on your phone. If that voice works over the internet, Reader uses one that is on the phone instead, where there is one. The sound is kept in Reader's cache until you stop.
+
 A page you open in your browser is handled there like any other. If you export your sites, the file lists them and goes where you choose to save it.
 
 Articles you have read are deleted after 30 days, and ones you never read after 90, unless you saved them or the site still lists them. If you unfollow a site, all but the saved ones are deleted at once.

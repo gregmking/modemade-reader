@@ -98,6 +98,7 @@ internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (T
     LaunchedEffect(wanted) { if (wanted != null) { search.close(); nav.open(Place(Place.Page.Article, wanted)); onWanted() } }
     val resources = LocalResources.current
     LaunchedEffect(model) { model.happened.collect { messages.show(messageFor(it, resources, model)) } }
+    LaunchedEffect(model) { model.listening.failed.collect { messages.show(resources.getString(R.string.listening_failed)) } }
     UiMessageTimeout(messages)
 
     fun failed() = messages.show(resources.getString(R.string.link_failed))
@@ -172,7 +173,12 @@ private fun Tabs(nav: Navigation, model: ReaderViewModel, search: AppSearchState
         ),
         selectedIndex = nav.tab.ordinal,
         onNavigate = { nav.select(Tab.entries[it]) },
-        accessory = { AppMessageBar(stringResource(R.string.close)) },
+        accessory = {
+            Column {
+                AppMessageBar(stringResource(R.string.close))
+                model.listening.now.collectAsStateWithLifecycle().value?.let { heard -> SmallPlayer(heard, model.listening) { nav.open(Place(Place.Page.Article, heard.article.id), null) } }
+            }
+        },
         edgeToEdge = true,
         search = LabeledAction(hint, { search.open() }),
     ) {

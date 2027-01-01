@@ -171,6 +171,8 @@ class ReaderRepository @Inject constructor(private val dao: ReaderDao, private v
     }
 
     suspend fun setPlace(id: Long, progress: Float, place: Int, offset: Int) = dao.setPlace(id, progress, place, offset)
+    /** Listening got to the sentence [heard], which is at [place]. */
+    suspend fun setHeard(id: Long, heard: Int, progress: Float, place: Int?) = dao.setHeard(id, heard, progress, place)
     suspend fun articleNow(id: Long): Article? = dao.article(id)
 
     suspend fun setRead(id: Long, isRead: Boolean) = dao.setRead(listOf(id), if (isRead) clock.millis() else null)

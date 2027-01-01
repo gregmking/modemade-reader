@@ -21,6 +21,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -69,12 +70,18 @@ import com.gregmking.modemade.reader.data.db.ReaderDatabase
 import com.gregmking.modemade.reader.data.db.Site
 import com.gregmking.modemade.reader.data.feed.SiteFinder
 import com.gregmking.modemade.reader.keep
+import com.gregmking.modemade.reader.listening.Heard
+import com.gregmking.modemade.reader.listening.Listening
+import com.gregmking.modemade.reader.listening.scriptOf
 import com.gregmking.modemade.reader.skinName
 import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
@@ -108,6 +115,7 @@ class ReaderScreenTest {
     private val extractor = FakeExtractor()
     /** The addresses in these articles are made up. */
     private val offline = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("Offline") }.build()
+    private val listening = FakeListening()
     private lateinit var model: ReaderViewModel
     private var theme by mutableStateOf(ThemeMode.Light)
     private var look by mutableStateOf(ReadingLook())
@@ -127,7 +135,7 @@ class ReaderScreenTest {
             add(Interceptor { chain -> SuccessResult(scene(chain.request.data.toString()).asImage(), chain.request, DataSource.MEMORY) })
         }.build())
         val repository = ReaderRepository(dao, SiteFinder(OkHttpClient()), Clock.systemUTC())
-        model = ReaderViewModel(repository, ArticleLoader(dao, offline, extractor, PictureStore(rule.activity)), { }, Clock.systemUTC(), rule.activity, scope)
+        model = ReaderViewModel(repository, ArticleLoader(dao, offline, extractor, PictureStore(rule.activity)), { }, listening, Clock.systemUTC(), rule.activity, scope)
     }
     @After fun stop() {
         runBlocking { scope.coroutineContext.job.cancelAndJoin() }
@@ -387,6 +395,66 @@ class ReaderScreenTest {
         rule.onNode(hasScrollToNodeAction()).performTouchInput { swipeUp(endY = centerY) }
         rule.waitForIdle()
         rule.onNodeWithContentDescription(text(R.string.share)).assertExists()
+    }
+
+    @Test fun `listening marks the sentence and has its own controls`() {
+        openQuadrantids()
+        button(R.string.listen).performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(text(R.string.speed)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription(text(R.string.share)).assertDoesNotExist()
+        listening.sentence(5)
+        rule.waitForIdle()
+        both("listening")
+        button(R.string.pause).performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(text(R.string.play)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription(text(R.string.speed)).performClick()
+        waitFor("1.5×")
+        draw("listening-speed")
+        rule.onNodeWithText("1.5×").performClick()
+        rule.runOnIdle { assertEquals(1.5f, listening.now.value?.speed) }
+    }
+
+    @Test fun `the page follows the voice until someone looks elsewhere`() {
+        openQuadrantids()
+        button(R.string.listen).performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(text(R.string.speed)).fetchSemanticsNodes().isNotEmpty() }
+        for (at in 1..12) { listening.sentence(at); rule.waitForIdle() }
+        draw("listening-further")
+        rule.onNodeWithText(listening.block(12), substring = true).assertIsDisplayed()
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(text(R.string.next_saved)))
+        listening.sentence(13)
+        rule.waitForIdle()
+        rule.onNodeWithText(text(R.string.next_saved)).assertIsDisplayed()
+    }
+
+    @Test fun `a small player stays over the tabs`() {
+        fillSaved(); show(Tab.Saved)
+        waitFor("WIRED")
+        listening.now.value = heard(6)
+        waitFor("min left")
+        both("listening-small")
+        rule.onAllNodesWithContentDescription(text(R.string.stop_listening)).onFirst().performClick()
+        rule.runOnIdle { assertEquals(null, listening.now.value) }
+    }
+
+    private fun heard(at: Int, isPlaying: Boolean = true): Heard = runBlocking {
+        val article = dao.saved().first().first { "Quadrantids" in it.article.title }.article
+        val blocks = ArticleJson.decodeFromString(Text.serializer(), dao.text(article.id).first()!!).blocks.map { it.drawnToRead() }
+        Heard(article, scriptOf(article.title, blocks, java.util.Locale.US), at, isPlaying)
+    }
+
+    /** Does at once what the service does. */
+    private inner class FakeListening : Listening {
+        override val now = MutableStateFlow<Heard?>(null)
+        override val failed = MutableSharedFlow<Unit>()
+        override fun start(id: Long, shown: IntRange) { now.value = heard(0) }
+        override fun toggle() { now.value = now.value?.let { it.copy(isPlaying = !it.isPlaying) } }
+        override fun previous() = Unit
+        override fun next() = Unit
+        override fun setSpeed(speed: Float) { now.value = now.value?.copy(speed = speed) }
+        override fun stop() { now.value = null }
+        fun sentence(at: Int) { now.value = now.value?.copy(at = at) }
+        fun block(at: Int) = now.value!!.script.sentences[at].text
     }
 
     @Test fun `archiving at the end goes back, and can be undone`() {

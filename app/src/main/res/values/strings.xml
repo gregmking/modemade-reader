@@ -49,6 +49,16 @@
     <string name="watch_video">Watch the video</string>
     <string name="continue_reading">Continue</string>
     <string name="next_saved">Next in Saved</string>
+    <string name="listen">Listen</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="previous_paragraph">Previous paragraph</string>
+    <string name="next_paragraph">Next paragraph</string>
+    <string name="stop_listening">Stop listening</string>
+    <string name="speed">Speed</string>
+    <string name="listening_progress">Heard so far</string>
+    <string name="listening_failed">Couldn’t read this aloud</string>
+    <string name="open_article">Open %1$s</string>
     <string name="reading_progress">Read so far</string>
     <string name="text_settings">Text settings</string>
     <string name="text">Text</string>

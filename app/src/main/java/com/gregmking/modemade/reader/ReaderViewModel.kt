@@ -16,6 +16,7 @@ import com.gregmking.modemade.reader.data.db.Site
 import com.gregmking.modemade.reader.data.feed.FoundSite
 import com.gregmking.modemade.reader.data.feed.addressIn
 import com.gregmking.modemade.reader.di.ApplicationScope
+import com.gregmking.modemade.reader.listening.Listening
 import com.gregmking.modemade.web.Opml
 import com.gregmking.modemade.web.OpmlException
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -76,6 +77,7 @@ class ReaderViewModel @Inject constructor(
     private val repository: ReaderRepository,
     private val loader: ArticleLoader,
     private val texts: TextWork,
+    val listening: Listening,
     private val clock: Clock,
     @ApplicationContext private val context: Context,
     /** What someone asked for is finished, also when they leave. */
@@ -107,10 +109,11 @@ class ReaderViewModel @Inject constructor(
         val now = clock.millis()
         if (leftAt?.let { now - it > AWAY_MS } == true) since.value = now
         leftAt = null
+        listening.arrived()
         scope.launch { repository.checkIfOlderThan(STALE_MS); texts.start() }
     }
 
-    fun left() { leftAt = clock.millis() }
+    fun left() { leftAt = clock.millis(); listening.left() }
 
     /** Looks for the site at what was typed, once the typing pauses. */
     fun find(text: String) {

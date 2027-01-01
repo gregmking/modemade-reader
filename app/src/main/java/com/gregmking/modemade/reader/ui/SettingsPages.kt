@@ -1,5 +1,6 @@
 package com.gregmking.modemade.reader.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -13,7 +14,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import android.widget.Toast
 import com.gregmking.modemade.design.api.AppAboutCard
 import com.gregmking.modemade.design.api.AppContentRow
 import com.gregmking.modemade.design.api.AppIconMark
