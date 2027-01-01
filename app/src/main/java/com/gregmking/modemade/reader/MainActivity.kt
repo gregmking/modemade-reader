@@ -77,6 +77,9 @@ class MainActivity : ComponentActivity() {
         private const val ARTICLE = "article"
         private fun articleIn(intent: Intent): Long? = intent.getLongExtra(ARTICLE, 0).takeIf { it > 0 }
 
+        /** Reader as it was left. */
+        fun open(context: Context): Intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
         /** Reader with that article open. */
         fun openArticle(context: Context, id: Long): Intent = Intent(context, MainActivity::class.java).putExtra(ARTICLE, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }

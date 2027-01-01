@@ -42,6 +42,21 @@ data class Page(
 @Serializable
 data class Text(val blocks: List<Block>, val lead: Lead? = null)
 
+/** All its words, without how they look. */
+internal val Text.plain: String get() = blocks.joinToString("\n") { block ->
+    when (block) {
+        is Block.Paragraph -> block.text.plain
+        is Block.Heading -> block.text
+        is Block.Quote -> block.text.plain
+        is Block.Points -> block.items.joinToString("\n") { it.plain }
+        is Block.Code -> block.text
+        is Block.Table -> block.rows.joinToString("\n") { it.joinToString(" ") }
+        is Block.Picture -> block.caption.orEmpty()
+        is Block.Video -> ""
+    }
+}
+private val List<Span>.plain get() = joinToString("") { it.text }
+
 internal val ArticleJson = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
 /** What the script answered, or null if it isn't what it should be. It worked on a stranger's page, so nothing of it is taken on trust. */

@@ -56,6 +56,18 @@ class ReaderRepository @Inject constructor(private val dao: ReaderDao, private v
     fun site(id: Long): Flow<Site?> = dao.site(id)
     fun ofSite(id: Long): Flow<List<ListedArticle>> = dao.ofSite(id)
 
+    suspend fun search(text: String): Found {
+        val words = searchWords(text)
+        if (words.isEmpty()) return Found(words, emptyList(), emptyList(), emptyList())
+        val (saved, others) = dao.titled(likeOf(text)).partition { it.article.savedAt != null }
+        val named = (saved + others).mapTo(HashSet()) { it.article.id }
+        return Found(words, saved, others, dao.containing(matchOf(words)).filter { it.listed.article.id !in named })
+    }
+
+    suspend fun setNotifying(siteId: Long, isOn: Boolean) = dao.setNotifying(siteId, isOn)
+    /** Those of the new articles that someone wants to be told about. */
+    suspend fun toTell(ids: List<Long>): List<ListedArticle> = ids.chunked(500).flatMap { dao.toTell(it) }
+
     suspend fun find(url: HttpUrl): FoundSite? = finder.find(url)
 
     suspend fun follow(found: FoundSite): Long {

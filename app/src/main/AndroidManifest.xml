@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Asked for when someone first wants to hear from a site. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- To find what reads aloud on this phone. -->
     <queries>
         <intent>

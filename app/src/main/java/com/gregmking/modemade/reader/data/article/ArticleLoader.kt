@@ -73,7 +73,7 @@ class ArticleLoader @Inject constructor(private val dao: ReaderDao, private val 
     private suspend fun keep(article: Article, about: Page?, text: Page?, isPartial: Boolean): Boolean {
         val kept = Text(text?.blocks.orEmpty(), about?.lead)
         val json = withContext(Dispatchers.Default) { ArticleJson.encodeToString(Text.serializer(), kept) }
-        val isStored = dao.storeText(ArticleText(article.id, json)) { now -> now.told(about).copy(words = text?.words ?: 0, isPartial = isPartial) }
+        val isStored = dao.storeText(ArticleText(article.id, json, kept.plain)) { now -> now.told(about).copy(words = text?.words ?: 0, isPartial = isPartial) }
         if (isStored && dao.article(article.id)?.savedAt != null) pictures.keep(kept)
         return true
     }

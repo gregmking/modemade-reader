@@ -54,6 +54,7 @@ import com.gregmking.modemade.reader.R
 import com.gregmking.modemade.reader.ReaderViewModel
 import com.gregmking.modemade.reader.SelectedSkin
 import com.gregmking.modemade.reader.data.FakeExtractor
+import com.gregmking.modemade.reader.data.Notifier
 import com.gregmking.modemade.reader.data.ReaderRepository
 import com.gregmking.modemade.reader.data.article.ArticleJson
 import com.gregmking.modemade.reader.data.article.ArticleLoader
@@ -135,7 +136,7 @@ class ReaderScreenTest {
             add(Interceptor { chain -> SuccessResult(scene(chain.request.data.toString()).asImage(), chain.request, DataSource.MEMORY) })
         }.build())
         val repository = ReaderRepository(dao, SiteFinder(OkHttpClient()), Clock.systemUTC())
-        model = ReaderViewModel(repository, ArticleLoader(dao, offline, extractor, PictureStore(rule.activity)), { }, listening, Clock.systemUTC(), rule.activity, scope)
+        model = ReaderViewModel(repository, ArticleLoader(dao, offline, extractor, PictureStore(rule.activity)), { }, listening, Notifier(rule.activity, repository), Clock.systemUTC(), rule.activity, scope)
     }
     @After fun stop() {
         runBlocking { scope.coroutineContext.job.cancelAndJoin() }
@@ -435,6 +436,33 @@ class ReaderScreenTest {
         both("listening-small")
         rule.onAllNodesWithContentDescription(text(R.string.stop_listening)).onFirst().performClick()
         rule.runOnIdle { assertEquals(null, listening.now.value) }
+    }
+
+    @Test fun `search finds what is saved, on sites and in the text`() {
+        fillSaved()
+        runBlocking {
+            val laptop = dao.saved().first().first { "laptop" in it.article.title }.article
+            dao.storeText(ArticleText(laptop.id, "{}", "It takes an evening. Turn off what starts by itself on the best night of the week, then restart twice.")) { it }
+        }
+        show(Tab.Saved)
+        waitFor("WIRED")
+        button(R.string.search_hint).performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("night")
+        waitFor(text(R.string.in_text))
+        both("search")
+        rule.onAllNodesWithText("laptop", substring = true).onLast().performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(text(R.string.back)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `a site can be asked to notify`() {
+        fill(); show(Tab.Sites)
+        waitFor("9to5Google")
+        rule.onNodeWithText("9to5Google").performClick()
+        waitFor(text(R.string.notify))
+        both("site-notify-off")
+        rule.onNodeWithText(text(R.string.notify)).performClick()
+        rule.waitUntil(5_000) { runBlocking { dao.allSites().any { it.isNotifying } } }
+        draw("site-notify")
     }
 
     private fun heard(at: Int, isPlaying: Boolean = true): Heard = runBlocking {

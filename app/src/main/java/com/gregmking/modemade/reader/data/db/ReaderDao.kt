@@ -8,6 +8,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 /** An article in a list, with the picture of its site. */
@@ -17,6 +18,11 @@ data class ListedArticle(@Embedded val article: Article, @ColumnInfo("iconUrl") 
 class Merged(val new: List<Article>, val changed: List<Article>, val texts: Map<String, String> = emptyMap())
 
 /** A site, and how many of its articles weren't read. */
+/** An article with the piece of its text where something was found. */
+data class FoundArticle(@Embedded val listed: ListedArticle, @ColumnInfo("excerpt") val excerpt: String) {
+    companion object { const val MARK = '\u0001' }
+}
+
 data class ListedSite(@Embedded val site: Site, @ColumnInfo("unread") val unread: Int)
 
 private const val LISTED = "SELECT articles.*, sites.iconUrl AS iconUrl FROM articles LEFT JOIN sites ON sites.id = articles.siteId "
@@ -43,6 +49,20 @@ interface ReaderDao {
 
     @Query("$LISTED WHERE savedAt IS NOT NULL ORDER BY savedAt DESC, articles.id DESC")
     fun saved(): Flow<List<ListedArticle>>
+
+    /** By its title or its site. [like] is a pattern, with \ before what stands for itself. */
+    @Query("$LISTED WHERE articles.title LIKE :like ESCAPE '\\' OR articles.siteName LIKE :like ESCAPE '\\' ORDER BY savedAt IS NULL, publishedAt DESC LIMIT 100")
+    suspend fun titled(like: String): List<ListedArticle>
+
+    /** By its text. Each word found stands between two [FoundArticle.MARK]s in the excerpt. */
+    @Query("""SELECT articles.*, sites.iconUrl AS iconUrl, snippet(article_words, char(1), char(1), '…', -1, 16) AS excerpt FROM article_words
+        JOIN articles ON articles.id = article_words.docid LEFT JOIN sites ON sites.id = articles.siteId
+        WHERE article_words MATCH :words ORDER BY savedAt IS NULL, publishedAt DESC LIMIT 100""")
+    suspend fun containing(words: String): List<FoundArticle>
+
+    @Query("UPDATE sites SET isNotifying = :isOn WHERE id = :id") suspend fun setNotifying(id: Long, isOn: Boolean)
+    /** What is unread among these, of sites that someone wants to hear from. */
+    @Query("$LISTED WHERE articles.id IN (:ids) AND readAt IS NULL AND sites.isNotifying = 1 ORDER BY publishedAt DESC") suspend fun toTell(ids: List<Long>): List<ListedArticle>
 
     @Query("SELECT * FROM articles WHERE id = :id") suspend fun article(id: Long): Article?
     @Query("SELECT * FROM articles WHERE siteId = :siteId") suspend fun known(siteId: Long): List<Article>
@@ -96,7 +116,8 @@ interface ReaderDao {
     @Query("SELECT json FROM article_texts WHERE articleId = :id") suspend fun textNow(id: Long): String?
     @Query("SELECT EXISTS (SELECT 1 FROM article_texts WHERE articleId = :id)") suspend fun hasText(id: Long): Boolean
     @Query("SELECT html FROM feed_texts WHERE articleId = :id") suspend fun feedText(id: Long): String?
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(text: ArticleText)
+    /** Updated and never replaced, or its old words could still be found. */
+    @Upsert suspend fun insert(text: ArticleText)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(text: FeedText)
     @Query("DELETE FROM feed_texts WHERE articleId = :id") suspend fun deleteFeedText(id: Long)
     @Query("UPDATE articles SET tries = tries + 1 WHERE id = :id") suspend fun failed(id: Long)
