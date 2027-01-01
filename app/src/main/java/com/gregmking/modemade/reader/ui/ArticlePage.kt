@@ -88,6 +88,7 @@ import com.gregmking.modemade.reader.ReaderViewModel
 import com.gregmking.modemade.reader.data.article.Block
 import com.gregmking.modemade.reader.data.article.Span
 import com.gregmking.modemade.reader.data.article.Text
+import com.gregmking.modemade.reader.data.db.Article
 import com.gregmking.modemade.reader.data.db.ListedArticle
 import com.gregmking.modemade.reader.listening.Heard
 import kotlinx.coroutines.FlowPreview
@@ -101,7 +102,7 @@ private val Unread = Text(emptyList())
 @Composable
 internal fun ArticlePage(
     id: Long, model: ReaderViewModel, actions: ArticleActions, look: ReadingLook, setLook: (ReadingLook) -> Unit,
-    openPage: (String) -> Unit, share: (ListedArticle) -> Unit, openSite: (Long) -> Unit, openNext: (Long) -> Unit, back: () -> Unit,
+    openPage: (String) -> Unit, share: (ListedArticle) -> Unit, openSite: (Long) -> Unit, openNext: (Long) -> Unit, fill: (() -> Unit)?, back: () -> Unit,
 ) {
     val listed by remember(id) { model.article(id) }.collectAsStateWithLifecycle(null)
     val text by remember(id) { model.text(id) }.collectAsStateWithLifecycle(Unread)
@@ -119,12 +120,14 @@ internal fun ArticlePage(
     LaunchedEffect(id) { model.setRead(id, true) }
     LaunchedEffect(id, text == null, hasFailed) { if (text == null && !hasFailed) hasFailed = !model.load(id) }
 
-    AppReadingPage(look.page, Modifier.fillMaxSize()) {
+    AppReadingPage(look.page, Modifier.fillMaxSize(), isCard = fill != null) {
         Box(Modifier.fillMaxSize().nestedScroll(hiding)) {
             AppPageTop(Modifier.fillMaxSize(), header = {
                 Column {
                     Row(Modifier.fillMaxWidth().padding(4.dp), Arrangement.SpaceBetween) {
-                        AppIconButton(UiSymbol.Back, stringResource(R.string.back), back, filled = true)
+                        // Beside the list there is nothing to go back to.
+                        if (fill != null) AppIconButton(UiSymbol.Fullscreen, stringResource(R.string.fill_screen), fill, filled = true)
+                        else AppIconButton(UiSymbol.Back, stringResource(R.string.back), back, filled = true)
                         AppIconButton(UiSymbol.More, stringResource(R.string.more_options), { listed?.let(actions.more) }, filled = true)
                     }
                     progress?.let { AppReadingProgress(it, Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 6.dp), label = stringResource(R.string.reading_progress)) }
@@ -176,7 +179,7 @@ private fun ArticleText(
 ) {
     val article = listed.article
     val scope = rememberCoroutineScope()
-    val isFinished = article.progress >= READ
+    val isFinished = article.progress >= Article.READ
     val list = rememberLazyListState(if (isFinished) 0 else article.place, if (isFinished) 0 else article.placeOffset)
     AppPageScroll(list)
     SideEffect { shownBlocks.list = list }

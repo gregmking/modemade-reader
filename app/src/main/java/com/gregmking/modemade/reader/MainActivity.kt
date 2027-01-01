@@ -20,21 +20,23 @@ import com.gregmking.modemade.design.api.ThemeMode
 import com.gregmking.modemade.design.api.handOverLaunch
 import com.gregmking.modemade.reader.settings.SettingsViewModel
 import com.gregmking.modemade.reader.ui.ReaderScreen
+import com.gregmking.modemade.reader.ui.Tab
+import com.gregmking.modemade.reader.ui.Wanted
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val settings: SettingsViewModel by viewModels()
     private val model: ReaderViewModel by viewModels()
-    /** An article to open, from the sheet that saves from other apps. */
-    private var wanted by mutableStateOf<Long?>(null)
+    /** What to open, from a widget, a notification or the sheet that saves from other apps. */
+    private var wanted by mutableStateOf<Wanted?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handOverLaunch(SelectedSkin)
         waitForTheme()
-        if (savedInstanceState == null) wanted = articleIn(intent)
+        if (savedInstanceState == null) wanted = wantedIn(intent)
         setContent {
             val theme by settings.theme.collectAsStateWithLifecycle()
             val look by settings.look.collectAsStateWithLifecycle()
@@ -51,7 +53,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        articleIn(intent)?.let { wanted = it }
+        wantedIn(intent)?.let { wanted = it }
     }
 
     override fun onStart() {
@@ -80,10 +82,18 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val FIRST_FRAME_LIMIT_MS = 1_500L
         private const val ARTICLE = "article"
-        private fun articleIn(intent: Intent): Long? = intent.getLongExtra(ARTICLE, 0).takeIf { it > 0 }
+        private const val SAVED = "saved"
+        private fun wantedIn(intent: Intent): Wanted? = when {
+            intent.getLongExtra(ARTICLE, 0) > 0 -> Wanted(intent.getLongExtra(ARTICLE, 0))
+            intent.getBooleanExtra(SAVED, false) -> Wanted(tab = Tab.Saved)
+            else -> null
+        }
 
         /** Reader as it was left. */
         fun open(context: Context): Intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** Reader at what is saved. */
+        fun openSaved(context: Context): Intent = open(context).putExtra(SAVED, true)
 
         /** Reader with that article open. */
         fun openArticle(context: Context, id: Long): Intent = Intent(context, MainActivity::class.java).putExtra(ARTICLE, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)

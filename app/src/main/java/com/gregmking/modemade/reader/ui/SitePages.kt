@@ -71,7 +71,7 @@ import com.gregmking.modemade.reader.data.feed.FoundSite
 import com.gregmking.modemade.reader.data.markedIn
 import com.gregmking.modemade.reader.data.rangesOf
 
-internal fun LazyListScope.siteRows(sites: List<ListedSite>, open: (Long) -> Unit) = items(sites.size, { sites[it].site.id }) { at ->
+internal fun LazyListScope.siteRows(sites: List<ListedSite>, open: (Long) -> Unit, selected: Long? = null) = items(sites.size, { sites[it].site.id }) { at ->
     val (site, unread) = sites[at]
     AppListRow(site.title, Modifier.animateItem().padding(top = if (at == 0) 0.dp else Modemade.tokens.spacing.groupGap),
         subtitle = when {
@@ -79,7 +79,7 @@ internal fun LazyListScope.siteRows(sites: List<ListedSite>, open: (Long) -> Uni
             unread > 0 -> pluralStringResource(R.plurals.site_unread, unread, unread)
             else -> stringResource(R.string.site_read)
         },
-        leading = { AppSiteMark(site.title, size = 38.dp, icon = siteIcon(site.iconUrl)) }, groupPosition = GroupPosition(at, sites.size), onClick = { open(site.id) })
+        leading = { AppSiteMark(site.title, size = 38.dp, icon = siteIcon(site.iconUrl)) }, groupPosition = GroupPosition(at, sites.size), selected = selected?.let { it == site.id }, onClick = { open(site.id) })
 }
 
 @Composable

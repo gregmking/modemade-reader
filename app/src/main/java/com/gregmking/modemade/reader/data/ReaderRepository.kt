@@ -55,6 +55,8 @@ class ReaderRepository @Inject constructor(private val dao: ReaderDao, private v
     val sites: Flow<List<ListedSite>> = dao.sites()
     val saved: Flow<List<ListedArticle>> = dao.saved()
     fun fresh(since: Long): Flow<List<ListedArticle>> = dao.fresh(since)
+    val newest: Flow<ListedArticle?> = dao.newest()
+    val begun: Flow<ListedArticle?> = dao.begun()
     fun site(id: Long): Flow<Site?> = dao.site(id)
     fun ofSite(id: Long): Flow<List<ListedArticle>> = dao.ofSite(id)
 

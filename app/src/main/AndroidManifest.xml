@@ -73,6 +73,58 @@
             </intent-filter>
         </service>
 
+        <!-- Android itself asks these to draw. -->
+        <receiver
+            android:name=".widgets.SavedWidget"
+            android:exported="false"
+            android:label="@string/tab_saved">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_saved_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.ListeningWidget"
+            android:exported="false"
+            android:label="@string/listening">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_listening_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.ContinueWidget"
+            android:exported="false"
+            android:label="@string/continue_reading">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_continue_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.LatestWidget"
+            android:exported="false"
+            android:label="@string/widget_latest">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_latest_info" />
+        </receiver>
+
+        <!-- Only the buttons of the widgets reach it. -->
+        <receiver android:name=".widgets.ListenReceiver" android:exported="false" />
+
         <!-- WorkManager starts from ReaderApplication, so workers can have Hilt dependencies. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

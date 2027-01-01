@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_listen">@android:color/system_accent1_700</color>
+    <color name="widget_listening">@android:color/system_accent1_700</color>
+    <color name="widget_on_listening">@android:color/system_accent1_100</color>
+    <color name="widget_on_listening_quiet">@android:color/system_accent1_100</color>
+</resources>

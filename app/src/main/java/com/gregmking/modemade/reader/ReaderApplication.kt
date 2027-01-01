@@ -11,7 +11,9 @@ import com.gregmking.modemade.reader.data.ReaderRepository
 import com.gregmking.modemade.reader.data.TextWork
 import com.gregmking.modemade.reader.data.backup.LibrarySnapshot
 import com.gregmking.modemade.reader.di.ApplicationScope
+import com.gregmking.modemade.reader.listening.ListeningControl
 import com.gregmking.modemade.reader.settings.ReaderSettings
+import com.gregmking.modemade.reader.widgets.WidgetKeeper
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import javax.inject.Provider
@@ -27,6 +29,8 @@ class ReaderApplication : Application(), SingletonImageLoader.Factory, Configura
     @Inject lateinit var settings: Provider<ReaderSettings>
     @Inject lateinit var repository: Provider<ReaderRepository>
     @Inject lateinit var texts: Provider<TextWork>
+    @Inject lateinit var widgets: Provider<WidgetKeeper>
+    @Inject lateinit var control: Provider<ListeningControl>
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 
     override fun onCreate() {
@@ -35,6 +39,7 @@ class ReaderApplication : Application(), SingletonImageLoader.Factory, Configura
         scope.launch {
             val isBack = library.get().begin()
             CheckWorker.schedule(this@ReaderApplication, settings.get().choices.first().checkHours)
+            launch { widgets.get().keep() }
             if (isBack) { repository.get().check(); texts.get().start() }
         }
     }

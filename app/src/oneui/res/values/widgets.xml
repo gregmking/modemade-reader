@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <drawable name="widget_headphones">@drawable/modemade_s_headphones</drawable>
+    <drawable name="widget_play_icon">@drawable/modemade_s_play</drawable>
+    <drawable name="widget_pause_icon">@drawable/modemade_s_pause</drawable>
+    <drawable name="widget_play">@drawable/modemade_widget_play</drawable>
+    <dimen name="widget_picture_corner">14dp</dimen>
+    <!-- How many cells high Saved starts, so that two articles fit. -->
+    <integer name="widget_saved_cells">2</integer>
+    <color name="widget_listen">@color/modemade_raised</color>
+    <color name="widget_listening">@color/modemade_widget_bg</color>
+    <color name="widget_on_listening">@color/modemade_widget_title</color>
+    <color name="widget_on_listening_quiet">@color/modemade_widget_subtitle</color>
+    <color name="widget_title">@color/modemade_widget_title</color>
+    <color name="widget_subtitle">@color/modemade_widget_subtitle</color>
+    <item name="widget_letter" type="font">@font/modemade_widget_title</item>
+    <!-- Whether that widget counts what is to read, or has the newest article. -->
+    <bool name="widget_latest_counts">false</bool>
+    <string name="widget_latest">New</string>
+    <string name="widget_latest_description">The newest article</string>
+</resources>

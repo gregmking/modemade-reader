@@ -83,7 +83,7 @@ internal fun ListeningPlayer(heard: Heard, listening: Listening, chooseSpeed: ()
 /** The same on the tabs, small. */
 @Composable
 internal fun SmallPlayer(heard: Heard, listening: Listening, open: () -> Unit) {
-    val left = ((heard.real(heard.script.totalMs - heard.sentence.startMs)) / 60_000f).roundToInt().coerceAtLeast(1)
+    val left = heard.minutesLeft
     AppMiniPlayer(
         title = heard.article.title, subtitle = pluralStringResource(R.plurals.minutes_left, left, left),
         artwork = { picture(heard.article.pictureUrl)?.invoke() ?: AppSymbol(UiSymbol.Headphones) },

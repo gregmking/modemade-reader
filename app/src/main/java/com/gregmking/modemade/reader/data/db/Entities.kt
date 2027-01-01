@@ -67,7 +67,11 @@ data class Article(
     /** As its page says, such as "en-US". */
     val language: String? = null,
 ) {
-    companion object { const val BEFORE = 0L }
+    companion object {
+        const val BEFORE = 0L
+        /** With this much of it, the last lines were on the screen. */
+        const val READ = 0.97f
+    }
 }
 
 /** The text of an article, as JSON of `data.article.Text`. Apart from [Article], so that lists never load it. */
