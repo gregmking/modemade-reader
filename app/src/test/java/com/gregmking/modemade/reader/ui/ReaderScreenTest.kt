@@ -288,7 +288,7 @@ class ReaderScreenTest {
         rule.onNodeWithText("Quadrantids", substring = true).performTouchInput { longClick() }
         button(R.string.unsave).performClick()
         waitFor(text(R.string.unsaved))
-        rule.onNodeWithText("Quadrantids", substring = true).assertDoesNotExist()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Quadrantids", substring = true).fetchSemanticsNodes().isEmpty() }
         rule.onNodeWithText(text(R.string.undo)).performClick()
         waitFor("Quadrantids")
     }
