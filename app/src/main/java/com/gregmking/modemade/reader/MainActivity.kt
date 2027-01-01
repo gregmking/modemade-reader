@@ -21,6 +21,7 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val settings: SettingsViewModel by viewModels()
+    private val model: ReaderViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,9 +31,19 @@ class MainActivity : ComponentActivity() {
         setContent {
             val theme by settings.theme.collectAsStateWithLifecycle()
             ModemadeTheme(SelectedSkin, theme ?: ThemeMode.System) {
-                PlatformHaptics { FoldAwareWindow { ReaderScreen(theme ?: ThemeMode.System, settings::setTheme) } }
+                PlatformHaptics { FoldAwareWindow { ReaderScreen(model, theme ?: ThemeMode.System, settings::setTheme) } }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        model.arrived()
+    }
+
+    override fun onStop() {
+        model.left()
+        super.onStop()
     }
 
     /** Android's splash stays until the theme is read, or the app would open in the wrong one for a moment. */

@@ -1,24 +1,41 @@
 package com.gregmking.modemade.reader.ui
 
+import android.content.ActivityNotFoundException
+import android.content.res.Resources
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gregmking.modemade.design.api.AppEmptyPage
+import com.gregmking.modemade.design.api.AppLoading
+import com.gregmking.modemade.design.api.AppMessageBar
 import com.gregmking.modemade.design.api.AppPageScroll
 import com.gregmking.modemade.design.api.AppPageTop
 import com.gregmking.modemade.design.api.AppPages
@@ -31,47 +48,102 @@ import com.gregmking.modemade.design.api.EmptyScene
 import com.gregmking.modemade.design.api.LabeledAction
 import com.gregmking.modemade.design.api.LocalDockPadding
 import com.gregmking.modemade.design.api.LocalPageTop
+import com.gregmking.modemade.design.api.LocalUiMessages
 import com.gregmking.modemade.design.api.Modemade
 import com.gregmking.modemade.design.api.NavDestination
 import com.gregmking.modemade.design.api.PageMove
 import com.gregmking.modemade.design.api.ThemeMode
+import com.gregmking.modemade.design.api.UiMessage
+import com.gregmking.modemade.design.api.UiMessageTimeout
+import com.gregmking.modemade.design.api.UiMessages
 import com.gregmking.modemade.design.api.UiSymbol
 import com.gregmking.modemade.design.api.rememberAppSearchState
+import com.gregmking.modemade.reader.Finding
+import com.gregmking.modemade.reader.Happened
 import com.gregmking.modemade.reader.PlatformActions
+import com.gregmking.modemade.reader.PlatformCountsSites
+import com.gregmking.modemade.reader.PlatformSection
 import com.gregmking.modemade.reader.PlatformTabHead
 import com.gregmking.modemade.reader.R
+import com.gregmking.modemade.reader.ReaderViewModel
+import com.gregmking.modemade.reader.data.db.ListedArticle
 
 /** The whole app: three tabs, the pages over them, and the search over everything. */
 @Composable
-internal fun ReaderScreen(theme: ThemeMode, setTheme: (ThemeMode) -> Unit, nav: Navigation = rememberNavigation()) {
+internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (ThemeMode) -> Unit, nav: Navigation = rememberNavigation()) {
+    val context = LocalContext.current
     val search = rememberAppSearchState()
     val kept = rememberSaveableStateHolder()
+    val messages = remember { UiMessages() }
+    val sites by model.sites.collectAsStateWithLifecycle()
+    var more by remember { mutableStateOf<ListedArticle?>(null) }
     // A page keeps its place while it is open, and gives it up once it's left.
     val opened = remember { mutableSetOf<String>() }
     val place = nav.place
     LaunchedEffect(place, nav.depth) {
         if (place == null) { opened.forEach(kept::removeState); opened.clear() } else opened += place.key
     }
-    val shown = Shown(place, nav.depth)
-    AppPages(shown, { from, to -> if (to.depth >= from.depth) PageMove.Open else PageMove.Close }, Modifier.fillMaxSize(),
-        back = if (place != null) Shown(nav.behind, nav.depth - 1) else null, onBack = { nav.back() }) { (at) ->
-        val back = { nav.back(at) }
-        when (at?.page) {
-            null -> Tabs(nav, search, kept::SaveableStateProvider)
-            Place.Page.Settings -> kept.SaveableStateProvider(at.key) { SettingsPage(theme, setTheme, { nav.open(Place(Place.Page.Licenses), at) }, back) }
-            Place.Page.Licenses -> kept.SaveableStateProvider(at.key) { LicensesPage({ nav.open(Place(Place.Page.License, it.toLong()), at) }, back) }
-            Place.Page.License -> kept.SaveableStateProvider(at.key) { LicensePage(at.id.toInt(), back) }
+    val resources = LocalResources.current
+    LaunchedEffect(model) { model.happened.collect { messages.show(messageFor(it, resources, model)) } }
+    UiMessageTimeout(messages)
+
+    fun failed() = messages.show(resources.getString(R.string.link_failed))
+    val reader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::import) }
+    val writer = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-opml")) { it?.let(model::export) }
+    // Lists of sites come under all kinds of names, so any file can be picked.
+    val import = { try { reader.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { failed() } }
+    val export = { try { writer.launch(resources.getString(R.string.export_name)) } catch (_: ActivityNotFoundException) { failed() } }
+    fun openPage(url: String) { if (!openLink(context, url)) failed() }
+    val actions = ArticleActions(
+        open = { model.setRead(it.article.id, true); openPage(it.article.url) },
+        setRead = model::setRead, setSaved = model::setSaved, more = { more = it },
+    )
+
+    CompositionLocalProvider(LocalUiMessages provides messages) {
+        AppPages(Shown(place, nav.depth), { from, to -> if (to.depth >= from.depth) PageMove.Open else PageMove.Close }, Modifier.fillMaxSize(),
+            back = if (place != null) Shown(nav.behind, nav.depth - 1) else null, onBack = { nav.back() }) { (at) ->
+            val back = { nav.back(at) }
+            if (at == null) Tabs(nav, model, search, actions, kept::SaveableStateProvider) else kept.SaveableStateProvider(at.key) {
+                when (at.page) {
+                    Place.Page.Site -> SitePage(at.id, model, actions, back)
+                    Place.Page.Settings -> SettingsPage(theme, setTheme, sites?.isNotEmpty() == true, import, export, { nav.open(Place(Place.Page.Licenses), at) }, back)
+                    Place.Page.Licenses -> LicensesPage({ nav.open(Place(Place.Page.License, it.toLong()), at) }, back)
+                    Place.Page.License -> LicensePage(at.id.toInt(), back)
+                }
+            }
         }
-    }
-    AppSearchPage(search, stringResource(R.string.search_hint), stringResource(R.string.back), stringResource(R.string.clear), onSearch = {}) {
-        if (search.field.text.isNotBlank()) EmptyPage(R.string.search_nothing, R.string.search_nothing_detail)
+        // On a tab it stands over the dock instead.
+        if (place != null) Box(Modifier.fillMaxSize().safeDrawingPadding(), Alignment.BottomCenter) { AppMessageBar(stringResource(R.string.close), Modifier.widthIn(max = 560.dp)) }
+        LaunchedEffect(search) { snapshotFlow { search.field.text.toString() }.collect(model::find) }
+        AppSearchPage(search, stringResource(R.string.search_hint), stringResource(R.string.back), stringResource(R.string.clear), onSearch = {}) {
+            val finding by model.finding.collectAsStateWithLifecycle()
+            if (finding == Finding.None && search.field.text.isNotBlank()) EmptyPage(R.string.search_nothing, R.string.search_nothing_detail)
+            else FindingPage(finding, sites.orEmpty(), model::follow, { search.close(); nav.open(Place(Place.Page.Site, it)) }, ::openPage, import)
+        }
+        more?.let { listed ->
+            val siteId = listed.article.siteId?.takeIf { place != Place(Place.Page.Site, it) }
+            ArticlePanel(listed, actions, { share(context, listed.article.title, listed.article.url) }, siteId?.let { { nav.open(Place(Place.Page.Site, it)) } }) { more = null }
+        }
     }
 }
 
 private data class Shown(val place: Place?, val depth: Int)
 
+private fun messageFor(happened: Happened, resources: Resources, model: ReaderViewModel): UiMessage = when (happened) {
+    is Happened.AllRead -> UiMessage(resources.getString(R.string.all_read), LabeledAction(resources.getString(R.string.undo), { model.unreadAgain(happened.ids) }))
+    is Happened.Imported -> UiMessage(when {
+        happened.listed == 0 -> resources.getString(R.string.import_empty)
+        happened.added == 0 -> resources.getString(R.string.sites_known)
+        else -> resources.getQuantityString(R.plurals.sites_added, happened.added, happened.added)
+    })
+    Happened.ImportFailed -> UiMessage(resources.getString(R.string.import_failed))
+    Happened.Exported -> UiMessage(resources.getString(R.string.exported))
+    Happened.ExportFailed -> UiMessage(resources.getString(R.string.export_failed))
+    is Happened.Unfollowed -> UiMessage(resources.getString(R.string.unfollowed, happened.title))
+}
+
 @Composable
-private fun Tabs(nav: Navigation, search: AppSearchState, keep: @Composable (Any, @Composable () -> Unit) -> Unit) {
+private fun Tabs(nav: Navigation, model: ReaderViewModel, search: AppSearchState, actions: ArticleActions, keep: @Composable (Any, @Composable () -> Unit) -> Unit) {
     val hint = stringResource(R.string.search_hint)
     AppScaffold(
         title = stringResource(R.string.launcher_name),
@@ -82,6 +154,7 @@ private fun Tabs(nav: Navigation, search: AppSearchState, keep: @Composable (Any
         ),
         selectedIndex = nav.tab.ordinal,
         onNavigate = { nav.select(Tab.entries[it]) },
+        accessory = { AppMessageBar(stringResource(R.string.close)) },
         edgeToEdge = true,
         search = LabeledAction(hint, { search.open() }),
     ) {
@@ -91,9 +164,9 @@ private fun Tabs(nav: Navigation, search: AppSearchState, keep: @Composable (Any
                 back = Tab.New.takeIf { nav.tab != it && nav.place == null && !search.isOpen }, onBack = { nav.back(null) }) { tab ->
                 keep(tab) {
                     when (tab) {
-                        Tab.New -> EmptyTab(R.string.tab_new, R.string.new_empty, R.string.new_empty_detail, openSettings)
-                        Tab.Saved -> EmptyTab(R.string.tab_saved, R.string.saved_empty, R.string.saved_empty_detail, openSettings)
-                        Tab.Sites -> EmptyTab(R.string.tab_sites, R.string.sites_empty, R.string.sites_empty_detail, openSettings)
+                        Tab.New -> NewTab(model, actions, { search.open() }, openSettings)
+                        Tab.Saved -> EmptyTab(R.string.tab_saved, R.string.saved_empty, R.string.saved_empty_detail, null, openSettings)
+                        Tab.Sites -> SitesTab(model, { nav.open(Place(Place.Page.Site, it), null) }, { search.open() }, openSettings)
                     }
                 }
             }
@@ -102,20 +175,53 @@ private fun Tabs(nav: Navigation, search: AppSearchState, keep: @Composable (Any
 }
 
 @Composable
-private fun EmptyTab(name: Int, title: Int, detail: Int, openSettings: () -> Unit) = TabPage(stringResource(name), openSettings) {
-    item("empty") {
-        // In the middle of what the page has left, and as high as it needs in large text.
-        Box(Modifier.fillMaxWidth().heightIn(min = LocalWindowInfo.current.containerDpSize.height * 0.6f), Alignment.Center) { EmptyPage(title, detail) }
+private fun NewTab(model: ReaderViewModel, actions: ArticleActions, add: () -> Unit, openSettings: () -> Unit) {
+    val articles by model.fresh.collectAsStateWithLifecycle()
+    val sites by model.sites.collectAsStateWithLifecycle()
+    val isChecking by model.isChecking.collectAsStateWithLifecycle()
+    val name = stringResource(R.string.tab_new)
+    val shown = articles
+    val now = rememberNow()
+    when {
+        shown == null || sites == null -> TabPage(name, null, openSettings) { }
+        sites.isNullOrEmpty() && shown.isEmpty() -> EmptyTab(R.string.tab_new, R.string.sites_empty, R.string.sites_empty_detail, LabeledAction(stringResource(R.string.add_site), add), openSettings)
+        shown.isEmpty() && isChecking -> TabPage(name, null, openSettings) { item("checking") { AppLoading(stringResource(R.string.checking), Modifier.fillMaxWidth()) } }
+        shown.isEmpty() -> EmptyTab(R.string.tab_new, R.string.new_empty, R.string.new_empty_detail, null, openSettings)
+        else -> {
+            val readAll = LabeledAction(stringResource(R.string.mark_all_read), model::readAll, shown.any { it.article.readAt == null }, { AppSymbol(UiSymbol.MarkAllRead) })
+            TabPage(name, readAll, openSettings) { articlesByDay(shown, now, actions, hasLead = true, action = readAll) }
+        }
     }
 }
 
-/** What scrolls under the search field, or under the tabs. */
 @Composable
-internal fun TabPage(title: String, openSettings: () -> Unit, content: LazyListScope.() -> Unit) {
+private fun SitesTab(model: ReaderViewModel, open: (Long) -> Unit, add: () -> Unit, openSettings: () -> Unit) {
+    val sites by model.sites.collectAsStateWithLifecycle()
+    val shown = sites
+    val addSite = LabeledAction(stringResource(R.string.add_site), add, icon = { AppSymbol(UiSymbol.Add) })
+    if (shown?.isEmpty() == true) return EmptyTab(R.string.tab_sites, R.string.sites_empty, R.string.sites_empty_detail, addSite.copy(icon = null), openSettings)
+    TabPage(stringResource(R.string.tab_sites), addSite, openSettings) {
+        if (shown == null) return@TabPage
+        if (PlatformCountsSites) item("count") { PlatformSection(pluralStringResource(R.plurals.site_count, shown.size, shown.size), addSite) }
+        siteRows(shown, open)
+    }
+}
+
+@Composable
+private fun EmptyTab(name: Int, title: Int, detail: Int, action: LabeledAction?, openSettings: () -> Unit) = TabPage(stringResource(name), null, openSettings) {
+    item("empty") {
+        // In the middle of what the page has left, and as high as it needs in large text.
+        Box(Modifier.fillMaxWidth().heightIn(min = LocalWindowInfo.current.containerDpSize.height * 0.6f), Alignment.Center) { EmptyPage(title, detail, action) }
+    }
+}
+
+/** What scrolls under the search field, or under the tabs. [action] is about all of it. */
+@Composable
+internal fun TabPage(title: String, action: LabeledAction?, openSettings: () -> Unit, content: LazyListScope.() -> Unit) {
     val list = rememberLazyListState()
     AppPageScroll(list)
     LazyColumn(Modifier.fillMaxSize(), list, pagePadding()) {
-        item("head") { PlatformTabHead(title, openSettings) }
+        item("head") { PlatformTabHead(title, action, openSettings) }
         content()
     }
 }
@@ -127,4 +233,4 @@ internal fun pagePadding(top: Dp = 8.dp, bottom: Dp = 24.dp): PaddingValues {
 }
 
 @Composable
-private fun EmptyPage(title: Int, detail: Int, modifier: Modifier = Modifier) = AppEmptyPage(stringResource(title), stringResource(detail), null, EmptyScene.Queue, modifier)
+private fun EmptyPage(title: Int, detail: Int, action: LabeledAction? = null, modifier: Modifier = Modifier) = AppEmptyPage(stringResource(title), stringResource(detail), action, EmptyScene.Queue, modifier)

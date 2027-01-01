@@ -41,7 +41,7 @@ import kotlinx.coroutines.withContext
 private const val HOME = "https://github.com/gregmking/modemade-reader"
 
 @Composable
-internal fun SettingsPage(theme: ThemeMode, setTheme: (ThemeMode) -> Unit, openLicenses: () -> Unit, back: () -> Unit) = AppPage(stringResource(R.string.settings), stringResource(R.string.back), back) {
+internal fun SettingsPage(theme: ThemeMode, setTheme: (ThemeMode) -> Unit, hasSites: Boolean, import: () -> Unit, export: () -> Unit, openLicenses: () -> Unit, back: () -> Unit) = AppPage(stringResource(R.string.settings), stringResource(R.string.back), back) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val links = LocalUriHandler.current
@@ -57,6 +57,11 @@ internal fun SettingsPage(theme: ThemeMode, setTheme: (ThemeMode) -> Unit, openL
             }
         }
     })
+    AppSection(stringResource(R.string.library))
+    AppRowGroup(
+        { position -> AppListRow(stringResource(R.string.import_sites), leading = { AppSettingIcon(UiSymbol.Download, SettingTone.Green) }, groupPosition = position, onClick = import) },
+        { position -> AppListRow(stringResource(R.string.export_sites), leading = { AppSettingIcon(UiSymbol.Share, SettingTone.Green) }, enabled = hasSites, groupPosition = position, onClick = export) },
+    )
     AppSection(stringResource(R.string.about))
     AppRowGroup(
         if (hasCard) null else { position -> AppListRow(name, trailingText = BuildConfig.VERSION_NAME, groupPosition = position) },
