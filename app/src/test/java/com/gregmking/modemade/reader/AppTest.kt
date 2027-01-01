@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.AdaptiveIconDrawable
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
@@ -22,6 +23,7 @@ import androidx.core.graphics.createBitmap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,6 +43,13 @@ class AppTest {
     private fun text(id: Int) = context.getString(id)
     private fun draw(name: String) { rule.waitForIdle(); rule.onRoot().captureToImage().asAndroidBitmap().keep(name) }
     private fun tab(id: Int) = rule.onNode((hasText(text(id)) or hasContentDescription(text(id))) and hasClickAction())
+
+    /** The first page stands before all of it. */
+    @Before fun skip() {
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(text(R.string.skip)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(text(R.string.skip)).performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(text(R.string.skip)).fetchSemanticsNodes().isEmpty() }
+    }
 
     private fun openSettings() {
         // One skin has them behind the sign for more.
@@ -82,6 +91,7 @@ class AppTest {
         rule.activityRule.scenario.recreate()
         rule.waitForIdle()
         assertTrue(light() < 0.1f)
+        rule.onAllNodesWithText(text(R.string.skip)).assertCountEquals(0)
         rule.onNodeWithText(text(R.string.theme)).assertIsDisplayed()
     }
 

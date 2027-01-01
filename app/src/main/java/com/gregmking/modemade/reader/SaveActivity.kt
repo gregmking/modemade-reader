@@ -16,6 +16,7 @@ import com.gregmking.modemade.reader.data.ReaderRepository
 import com.gregmking.modemade.reader.data.SavedPage
 import com.gregmking.modemade.reader.data.TextWork
 import com.gregmking.modemade.reader.data.article.ArticleLoader
+import com.gregmking.modemade.reader.data.backup.LibrarySnapshot
 import com.gregmking.modemade.reader.data.db.ListedArticle
 import com.gregmking.modemade.reader.data.feed.linkIn
 import com.gregmking.modemade.reader.di.ApplicationScope
@@ -63,7 +64,7 @@ class SaveActivity : ComponentActivity() {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class SaveViewModel @Inject constructor(private val repository: ReaderRepository, private val loader: ArticleLoader, private val texts: TextWork, @ApplicationScope private val scope: CoroutineScope) : ViewModel() {
+class SaveViewModel @Inject constructor(private val repository: ReaderRepository, private val loader: ArticleLoader, private val texts: TextWork, private val library: LibrarySnapshot, @ApplicationScope private val scope: CoroutineScope) : ViewModel() {
     private val saved = MutableStateFlow<SavedPage?>(null)
     private var isAsked = false
     val article: StateFlow<ListedArticle?> = saved.filterNotNull().flatMapLatest { repository.article(it.id) }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -75,6 +76,7 @@ class SaveViewModel @Inject constructor(private val repository: ReaderRepository
         scope.launch {
             val page = repository.save(link, title)
             saved.value = page
+            library.saveSoon()
             // The app that shared may be all that keeps this one alive, so the work is also asked for.
             texts.start()
             loader.keepOffline(page.id)

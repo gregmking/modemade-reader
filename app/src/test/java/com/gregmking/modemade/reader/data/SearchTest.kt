@@ -9,6 +9,7 @@ import com.gregmking.modemade.reader.data.db.ArticleText
 import com.gregmking.modemade.reader.data.db.ReaderDatabase
 import com.gregmking.modemade.reader.data.db.Site
 import com.gregmking.modemade.reader.data.feed.SiteFinder
+import com.gregmking.modemade.reader.settings.memorySettings
 import java.time.Clock
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -29,7 +30,7 @@ class SearchTest {
     private val context = RuntimeEnvironment.getApplication()
     private val db = Room.inMemoryDatabaseBuilder(context, ReaderDatabase::class.java).build()
     private val dao = db.dao()
-    private val repository = ReaderRepository(dao, SiteFinder(OkHttpClient()), Clock.systemUTC())
+    private val repository = ReaderRepository(dao, SiteFinder(OkHttpClient()), memorySettings(), Clock.systemUTC())
     private val notifier = Notifier(context, repository)
     private val manager = context.getSystemService(NotificationManager::class.java)
     private var site = 0L

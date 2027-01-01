@@ -7,23 +7,36 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import com.gregmking.modemade.reader.data.CheckWorker
+import com.gregmking.modemade.reader.data.ReaderRepository
+import com.gregmking.modemade.reader.data.TextWork
+import com.gregmking.modemade.reader.data.backup.LibrarySnapshot
 import com.gregmking.modemade.reader.di.ApplicationScope
+import com.gregmking.modemade.reader.settings.ReaderSettings
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import javax.inject.Provider
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @HiltAndroidApp
 class ReaderApplication : Application(), SingletonImageLoader.Factory, Configuration.Provider {
     @Inject lateinit var pictures: Provider<ImageLoader>
     @Inject lateinit var workers: HiltWorkerFactory
+    @Inject lateinit var library: Provider<LibrarySnapshot>
+    @Inject lateinit var settings: Provider<ReaderSettings>
+    @Inject lateinit var repository: Provider<ReaderRepository>
+    @Inject lateinit var texts: Provider<TextWork>
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 
     override fun onCreate() {
         super.onCreate()
         // Nothing on screen waits for it.
-        scope.launch { CheckWorker.schedule(this@ReaderApplication) }
+        scope.launch {
+            val isBack = library.get().begin()
+            CheckWorker.schedule(this@ReaderApplication, settings.get().choices.first().checkHours)
+            if (isBack) { repository.get().check(); texts.get().start() }
+        }
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = pictures.get()

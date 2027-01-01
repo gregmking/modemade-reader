@@ -4,7 +4,13 @@ import android.app.Application
 import androidx.room.Room
 import com.gregmking.modemade.reader.data.db.ReaderDatabase
 import com.gregmking.modemade.reader.data.feed.SiteFinder
+import com.gregmking.modemade.reader.settings.Choices
+import com.gregmking.modemade.reader.settings.memorySettings
 import com.gregmking.modemade.web.OpmlFeed
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
@@ -24,10 +30,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import java.time.Clock
-import java.time.Duration
-import java.time.Instant
-import java.time.ZoneOffset
 
 /** Following sites on a server of its own. */
 @RunWith(RobolectricTestRunner::class)
@@ -45,7 +47,8 @@ class ReaderRepositoryTest {
     }
     private val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), ReaderDatabase::class.java).build()
     private val dao = db.dao()
-    private val repository = ReaderRepository(dao, SiteFinder(OkHttpClient()), clock)
+    private val settings = memorySettings()
+    private val repository = ReaderRepository(dao, SiteFinder(OkHttpClient()), settings, clock)
 
     @Before fun start() {
         server.dispatcher = object : Dispatcher() { override fun dispatch(request: RecordedRequest): MockResponse { runBlocking { meanwhile() }; return pages[request.url.encodedPath] ?: MockResponse(404) } }
@@ -179,5 +182,21 @@ class ReaderRepositoryTest {
         val site = repository.sites.first().first { it.site.feedUrl.endsWith("/feed") }
         assertEquals(1 to server.url("/i.png").toString(), site.unread to site.site.iconUrl)
         assertEquals(listOf(server.url("/feed").toString(), server.url("/two").toString()), repository.exported().map { it.url }.sorted())
+    }
+
+    @Test fun `read articles stay as long as someone chose`() = runBlocking {
+        for ((days, isKept) in listOf(7 to false, 30 to true, 0 to true)) {
+            settings.setChoices(Choices(keepDays = days))
+            feed(1, path = "/$days")
+            val id = followed("/$days")
+            repository.ofSite(id).first().forEach { repository.setRead(it.article.id, true) }
+            // The feed goes on without it.
+            feed(2, path = "/$days")
+            now += Duration.ofDays(8)
+            repository.check()
+            assertEquals("$days days", isKept, repository.ofSite(id).first().any { it.article.title == "Night 1" })
+            if (days == 0) { now += Duration.ofDays(400); repository.check(); assertEquals(2, repository.ofSite(id).first().size) }
+            repository.unfollow(id)
+        }
     }
 }

@@ -1,7 +1,10 @@
 package com.gregmking.modemade.reader.listening
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.gregmking.modemade.common.chooseVoice
@@ -14,6 +17,8 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** Turns words into sound. Tests have one of their own. */
 interface Voice : AutoCloseable {
@@ -66,5 +71,24 @@ class PhoneVoice(context: Context, private val language: Locale?) : Voice {
     private companion object {
         const val START_S = 15L
         const val SENTENCE_S = 60L
+    }
+}
+
+/** The language of the voice that is chosen in Android's settings, as that language is called on this phone. Null if there is none. */
+suspend fun voiceLanguage(context: Context): String? = suspendCancellableCoroutine { waiting ->
+    var speech: TextToSpeech? = null
+    // It answers on the main thread, where this is called, so [speech] is there by then.
+    speech = TextToSpeech(context) { status ->
+        val voice: android.speech.tts.Voice? = if (status == TextToSpeech.SUCCESS) speech?.voice else null
+        speech?.shutdown()
+        if (waiting.isActive) waiting.resume(voice?.locale?.let { it.getDisplayName(it).replaceFirstChar(Char::titlecase) })
+    }
+    waiting.invokeOnCancellation { speech.shutdown() }
+}
+
+/** Where Android lets someone choose a voice. Most phones have a page for it. On others it is among the settings for accessibility. */
+fun openVoices(context: Context) {
+    for (page in listOf("com.android.settings.TTS_SETTINGS", Settings.ACTION_ACCESSIBILITY_SETTINGS)) {
+        try { context.startActivity(Intent(page)); return } catch (_: ActivityNotFoundException) { } catch (_: SecurityException) { }
     }
 }
