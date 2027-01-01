@@ -7,6 +7,7 @@ import java.net.SocketException
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.regex.Pattern
 import kotlin.concurrent.thread
 
 /** A small made-up site on the phone itself, so that recording needs nobody else's. */
@@ -55,8 +56,10 @@ internal class TestSite : Closeable {
 
     companion object {
         private const val PORT = 8099
-        const val FIRST = "A natural history of the tide clock"
         const val WORDS = "The clock stood in the harbor office."
-        private val TITLES = listOf(FIRST, "The lighthouse keepers", "Who names a storm?", "Letters from the long pier", "How a map forgets") + (1..20).map { "Notes from the harbor, part $it" }
+        private val TITLES = listOf("A natural history of the tide clock", "The lighthouse keepers", "Who names a storm?", "Letters from the long pier", "How a map forgets") + (1..20).map { "Notes from the harbor, part $it" }
+
+        /** Any of the articles. */
+        val TITLE: Pattern = Pattern.compile(TITLES.joinToString("|") { Pattern.quote(it) })
     }
 }

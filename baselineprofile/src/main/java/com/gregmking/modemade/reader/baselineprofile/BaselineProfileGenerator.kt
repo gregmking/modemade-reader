@@ -1,5 +1,6 @@
 package com.gregmking.modemade.reader.baselineprofile
 
+import android.os.SystemClock
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,10 +37,10 @@ class BaselineProfileGenerator {
     @Test
     fun journeys() = rule.collect(packageName = PACKAGE, includeInStartupProfile = false) {
         openApp()
-        // What an earlier round followed is still there.
-        if (!device.wait(Until.hasObject(By.text(TestSite.FIRST)), 3_000)) follow()
+        // What an earlier round followed is still there, without the articles it read.
+        if (!device.wait(Until.hasObject(By.text(TestSite.TITLE)), 5_000)) follow()
         flingList()
-        expect(tap(By.text(TestSite.FIRST))) { "The article isn't in the list" }
+        expect(tap(By.text(TestSite.TITLE))) { "No article is in the list" }
         expect(device.wait(Until.hasObject(By.textStartsWith(TestSite.WORDS)), 30_000)) { "The article has no text" }
         flingList()
         device.pressBack()
@@ -71,7 +72,7 @@ class BaselineProfileGenerator {
         device.waitForIdle()
         repeat(3) { if (!device.wait(Until.hasObject(By.text("Sites")), 2_000)) device.pressBack() }
         expect(press("New")) { "New isn't there" }
-        expect(device.wait(Until.hasObject(By.text(TestSite.FIRST)), 20_000)) { "Nothing is new" }
+        expect(device.wait(Until.hasObject(By.text(TestSite.TITLE)), 20_000)) { "Nothing is new" }
     }
 
     /** A button by what it says or shows, depending on the skin. */
@@ -101,7 +102,8 @@ class BaselineProfileGenerator {
      * Taps what [selector] finds within [timeout] ms. The screen keeps redrawing while it settles, which can replace a found element before it's tapped: find it again.
      */
     private fun MacrobenchmarkScope.tap(selector: BySelector, timeout: Long = 5_000): Boolean {
-        repeat(3) {
+        val end = SystemClock.uptimeMillis() + timeout
+        do {
             val found = device.wait(Until.findObject(selector), timeout) ?: return false
             try {
                 found.click()
@@ -109,7 +111,7 @@ class BaselineProfileGenerator {
             } catch (_: StaleObjectException) {
                 // Redrawn between finding and tapping: try again.
             }
-        }
+        } while (SystemClock.uptimeMillis() < end)
         return false
     }
 
