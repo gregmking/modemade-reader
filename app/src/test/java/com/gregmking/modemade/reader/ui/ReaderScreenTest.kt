@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.graphics.createBitmap
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -102,7 +103,14 @@ class ReaderScreenTest {
         }.build())
         model = ReaderViewModel(ReaderRepository(dao, SiteFinder(OkHttpClient()), Clock.systemUTC()), Clock.systemUTC(), rule.activity, scope)
     }
-    @After fun stop() { runBlocking { scope.coroutineContext.job.cancelAndJoin() }; server.close(); db.close(); SingletonImageLoader.reset() }
+    @After fun stop() {
+        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+        // The screen still reads the database, and needs this thread to stop doing so.
+        val reading = model.viewModelScope.coroutineContext.job
+        reading.cancel()
+        rule.waitUntil(10_000) { reading.isCompleted }
+        server.close(); db.close(); SingletonImageLoader.reset()
+    }
 
     private fun scene(name: String) = createBitmap(480, 300).also {
         val hue = (name.hashCode() and 0xffff) % 360f
