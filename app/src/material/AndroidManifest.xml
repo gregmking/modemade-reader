@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- For the Pixel version's fuller vibrations, which follow the phone's touch feedback setting. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+</manifest>

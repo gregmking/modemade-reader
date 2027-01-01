@@ -1,0 +1,29 @@
+name: Release check
+
+# Only when a release is being made: started by hand on main, or by a version tag. Everyday changes
+# are checked with debug builds in CI. Nothing here is signed or published.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      # The steps are shared by the apps: see modemade-ui/.github/actions.
+      - uses: ./modemade-ui/.github/actions/release-check
+        with:
+          application-id: com.gregmking.modemade.reader
