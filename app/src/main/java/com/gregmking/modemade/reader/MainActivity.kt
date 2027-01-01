@@ -37,8 +37,9 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) wanted = articleIn(intent)
         setContent {
             val theme by settings.theme.collectAsStateWithLifecycle()
+            val look by settings.look.collectAsStateWithLifecycle()
             ModemadeTheme(SelectedSkin, theme ?: ThemeMode.System) {
-                PlatformHaptics { FoldAwareWindow { ReaderScreen(model, theme ?: ThemeMode.System, settings::setTheme, wanted = wanted, onWanted = { wanted = null }) } }
+                PlatformHaptics { FoldAwareWindow { ReaderScreen(model, theme ?: ThemeMode.System, settings::setTheme, look, settings::setLook, wanted = wanted, onWanted = { wanted = null }) } }
             }
         }
     }

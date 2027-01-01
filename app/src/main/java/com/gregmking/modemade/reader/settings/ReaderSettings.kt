@@ -5,7 +5,12 @@ import androidx.datastore.core.IOException
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.gregmking.modemade.design.api.ReadingFont
+import com.gregmking.modemade.design.api.ReadingLook
+import com.gregmking.modemade.design.api.ReadingPage
+import com.gregmking.modemade.design.api.ReadingSpacing
 import com.gregmking.modemade.design.api.ThemeMode
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,5 +27,24 @@ class ReaderSettings @Inject constructor(private val store: DataStore<Preference
     val theme: Flow<ThemeMode> = all.map { saved -> ThemeMode.entries.firstOrNull { it.name == saved[THEME] } ?: ThemeMode.System }.distinctUntilChanged()
     suspend fun setTheme(mode: ThemeMode) { store.edit { it[THEME] = mode.name } }
 
-    private companion object { val THEME = stringPreferencesKey("theme") }
+    val look: Flow<ReadingLook> = all.map { saved ->
+        val first = ReadingLook()
+        ReadingLook(
+            font = ReadingFont.entries.firstOrNull { it.name == saved[FONT] } ?: first.font,
+            size = saved[SIZE]?.coerceIn(0, ReadingLook.LARGEST) ?: first.size,
+            spacing = ReadingSpacing.entries.firstOrNull { it.name == saved[SPACING] } ?: first.spacing,
+            page = ReadingPage.entries.firstOrNull { it.name == saved[PAGE] } ?: first.page,
+        )
+    }.distinctUntilChanged()
+    suspend fun setLook(look: ReadingLook) {
+        store.edit { it[FONT] = look.font.name; it[SIZE] = look.size; it[SPACING] = look.spacing.name; it[PAGE] = look.page.name }
+    }
+
+    private companion object {
+        val THEME = stringPreferencesKey("theme")
+        val FONT = stringPreferencesKey("reading_font")
+        val SIZE = intPreferencesKey("reading_size")
+        val SPACING = stringPreferencesKey("reading_spacing")
+        val PAGE = stringPreferencesKey("reading_page")
+    }
 }

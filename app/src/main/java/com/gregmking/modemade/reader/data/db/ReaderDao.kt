@@ -84,6 +84,7 @@ interface ReaderDao {
         return added
     }
 
+    @Query("UPDATE articles SET progress = :progress, place = :place, placeOffset = :offset WHERE id = :id") suspend fun setPlace(id: Long, progress: Float, place: Int, offset: Int)
     @Query("SELECT * FROM articles WHERE siteId IS NULL AND url IN (:urls)") suspend fun withoutSite(urls: List<String>): List<Article>
     @Query("$LISTED WHERE articles.id = :id") fun listed(id: Long): Flow<ListedArticle?>
     @Query("SELECT * FROM articles WHERE url = :url ORDER BY savedAt IS NULL, siteId IS NULL LIMIT 1") suspend fun articleAt(url: String): Article?

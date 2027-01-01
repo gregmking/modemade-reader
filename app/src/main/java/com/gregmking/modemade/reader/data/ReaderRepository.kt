@@ -170,6 +170,7 @@ class ReaderRepository @Inject constructor(private val dao: ReaderDao, private v
         dao.setArchived(before.id, before.archivedAt)
     }
 
+    suspend fun setPlace(id: Long, progress: Float, place: Int, offset: Int) = dao.setPlace(id, progress, place, offset)
     suspend fun articleNow(id: Long): Article? = dao.article(id)
 
     suspend fun setRead(id: Long, isRead: Boolean) = dao.setRead(listOf(id), if (isRead) clock.millis() else null)
