@@ -78,10 +78,13 @@ import com.gregmking.modemade.reader.PlatformTabHead
 import com.gregmking.modemade.reader.R
 import com.gregmking.modemade.reader.ReaderViewModel
 import com.gregmking.modemade.reader.data.db.ListedArticle
+import com.gregmking.modemade.reader.settings.Choices
+import java.time.LocalDate
 
 /** The whole app: three tabs, the pages over them, and the search over everything. */
 @Composable
-internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (ThemeMode) -> Unit, look: ReadingLook, setLook: (ReadingLook) -> Unit, nav: Navigation = rememberNavigation(), wanted: Long? = null, onWanted: () -> Unit = {}) {
+internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (ThemeMode) -> Unit, look: ReadingLook, setLook: (ReadingLook) -> Unit,
+    choices: Choices = Choices(), setChoices: (Choices) -> Unit = {}, isNew: Boolean = false, onWelcomed: () -> Unit = {}, nav: Navigation = rememberNavigation(), wanted: Long? = null, onWanted: () -> Unit = {}) {
     val context = LocalContext.current
     val search = rememberAppSearchState()
     val kept = rememberSaveableStateHolder()
@@ -95,18 +98,24 @@ internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (T
         if (place == null) { opened.forEach(kept::removeState); opened.clear() } else opened += place.key
     }
     // From the sheet that saves from other apps.
-    LaunchedEffect(wanted) { if (wanted != null) { search.close(); nav.open(Place(Place.Page.Article, wanted)); onWanted() } }
+    LaunchedEffect(wanted) { if (wanted != null) { onWelcomed(); search.close(); nav.open(Place(Place.Page.Article, wanted)); onWanted() } }
     val resources = LocalResources.current
     LaunchedEffect(model) { model.happened.collect { messages.show(messageFor(it, resources, model)) } }
     LaunchedEffect(model) { model.listening.failed.collect { messages.show(resources.getString(R.string.listening_failed)) } }
     UiMessageTimeout(messages)
 
     fun failed() = messages.show(resources.getString(R.string.link_failed))
-    val reader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::import) }
+    val reader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { file -> onWelcomed(); model.import(file) } }
     val writer = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-opml")) { it?.let(model::export) }
     // Lists of sites come under all kinds of names, so any file can be picked.
     val import = { try { reader.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { failed() } }
     val export = { try { writer.launch(resources.getString(R.string.export_name)) } catch (_: ActivityNotFoundException) { failed() } }
+    val backupWriter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { it?.let(model::backUp) }
+    val backupReader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::restoreFrom) }
+    val isMoving by model.isMoving.collectAsStateWithLifecycle()
+    val files = Files(import, export,
+        backUp = { try { backupWriter.launch(resources.getString(R.string.backup_name, LocalDate.now().toString())) } catch (_: ActivityNotFoundException) { failed() } },
+        restore = { try { backupReader.launch(arrayOf("application/zip", "application/octet-stream")) } catch (_: ActivityNotFoundException) { failed() } }, isMoving)
     fun openPage(url: String) { if (!openLink(context, url)) failed() }
     val actions = ArticleActions(
         open = { nav.open(Place(Place.Page.Article, it.article.id)) },
@@ -114,7 +123,8 @@ internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (T
     )
 
     CompositionLocalProvider(LocalUiMessages provides messages) {
-        AppPages(Shown(place, nav.depth), { from, to -> if (to.depth >= from.depth) PageMove.Open else PageMove.Close }, Modifier.fillMaxSize(),
+        if (isNew && !search.isOpen) WelcomePage(add = { onWelcomed(); search.open() }, import, skip = onWelcomed)
+        else AppPages(Shown(place, nav.depth), { from, to -> if (to.depth >= from.depth) PageMove.Open else PageMove.Close }, Modifier.fillMaxSize(),
             back = if (place != null) Shown(nav.behind, nav.depth - 1) else null, onBack = { nav.back() }) { (at) ->
             val back = { nav.back(at) }
             if (at == null) Tabs(nav, model, search, actions, kept::SaveableStateProvider) else kept.SaveableStateProvider(at.key) {
@@ -122,14 +132,14 @@ internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (T
                     Place.Page.Article -> ArticlePage(at.id, model, actions, look, setLook, ::openPage, { share(context, it.article.title, it.article.url) },
                         { nav.open(Place(Place.Page.Site, it), at) }, { nav.replace(Place(Place.Page.Article, it), at) }, back)
                     Place.Page.Site -> SitePage(at.id, model, actions, back)
-                    Place.Page.Settings -> SettingsPage(theme, setTheme, sites?.isNotEmpty() == true, import, export, { nav.open(Place(Place.Page.Licenses), at) }, back)
+                    Place.Page.Settings -> SettingsPage(theme, setTheme, look, setLook, choices, setChoices, sites?.isNotEmpty() == true, files, { nav.open(Place(Place.Page.Licenses), at) }, back)
                     Place.Page.Licenses -> LicensesPage({ nav.open(Place(Place.Page.License, it.toLong()), at) }, back)
                     Place.Page.License -> LicensePage(at.id.toInt(), back)
                 }
             }
         }
         // On a tab it stands over the dock instead.
-        if (place != null) Box(Modifier.fillMaxSize().safeDrawingPadding(), Alignment.BottomCenter) { AppMessageBar(stringResource(R.string.close), Modifier.widthIn(max = 560.dp)) }
+        if (place != null || isNew) Box(Modifier.fillMaxSize().safeDrawingPadding(), Alignment.BottomCenter) { AppMessageBar(stringResource(R.string.close), Modifier.widthIn(max = 560.dp)) }
         LaunchedEffect(search) { snapshotFlow { search.field.text.toString() }.collect(model::find) }
         AppSearchPage(search, stringResource(R.string.search_hint), stringResource(R.string.back), stringResource(R.string.clear), onSearch = {}) {
             val finding by model.finding.collectAsStateWithLifecycle()
@@ -164,6 +174,17 @@ private fun messageFor(happened: Happened, resources: Resources, model: ReaderVi
     Happened.ExportFailed -> UiMessage(resources.getString(R.string.export_failed))
     is Happened.Unsaved -> UiMessage(resources.getString(R.string.unsaved), LabeledAction(resources.getString(R.string.undo), { model.restore(happened.before) }))
     is Happened.Archived -> UiMessage(resources.getString(R.string.archived), LabeledAction(resources.getString(R.string.undo), { model.restore(happened.before) }))
+    Happened.BackedUp -> UiMessage(resources.getString(R.string.backed_up))
+    Happened.BackupFailed -> UiMessage(resources.getString(R.string.export_failed))
+    is Happened.RestoredFile -> {
+        val sites = happened.added.sites.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.site_count, it, it) }
+        val saved = happened.added.saved.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.saved_count, it, it) }
+        UiMessage(when {
+            sites != null && saved != null -> resources.getString(R.string.restored_both, sites, saved)
+            sites != null || saved != null -> resources.getString(R.string.restored, sites ?: saved)
+            else -> resources.getString(R.string.restored_nothing)
+        })
+    }
     Happened.Saved -> UiMessage(resources.getString(R.string.is_saved))
     is Happened.Unfollowed -> UiMessage(resources.getString(R.string.unfollowed, happened.title))
 }

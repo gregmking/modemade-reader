@@ -20,6 +20,7 @@ import com.gregmking.modemade.reader.data.article.pageIn
 import com.gregmking.modemade.reader.data.db.ReaderDatabase
 import com.gregmking.modemade.reader.data.feed.SiteFinder
 import com.gregmking.modemade.reader.data.feed.linkIn
+import com.gregmking.modemade.reader.settings.memorySettings
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -55,7 +56,7 @@ class ArticleLoaderTest {
     private val pages = mutableMapOf<String, MockResponse>()
     private val extractor = FakeExtractor()
     private val now = Instant.parse("2027-01-01T12:00:00Z")
-    private val repository = ReaderRepository(dao, SiteFinder(OkHttpClient()), Clock.fixed(now, ZoneOffset.UTC))
+    private val repository = ReaderRepository(dao, SiteFinder(OkHttpClient()), memorySettings(), Clock.fixed(now, ZoneOffset.UTC))
     private val loader = ArticleLoader(dao, OkHttpClient(), extractor, PictureStore(context))
 
     @Before fun start() {

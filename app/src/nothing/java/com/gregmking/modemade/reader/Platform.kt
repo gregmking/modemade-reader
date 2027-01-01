@@ -1,15 +1,19 @@
 package com.gregmking.modemade.reader
 
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -28,6 +32,7 @@ import com.gregmking.modemade.design.api.UiSlot
 import com.gregmking.modemade.design.api.UiSymbol
 import com.gregmking.modemade.design.nothing.NothingSection
 import com.gregmking.modemade.design.nothing.NothingTitle
+import com.gregmking.modemade.design.nothing.off
 
 @Composable
 internal fun PlatformHaptics(content: UiSlot) = content()
@@ -62,3 +67,36 @@ internal fun PlatformSiteHead(title: String, address: String, icon: UiSlot?, act
     }
     actions()
 }
+
+internal const val PlatformWelcomeIsCentered = false
+
+@Composable
+internal fun PlatformWelcomeGround() = Unit
+
+/** An open book, lit on a field of dots. */
+@Composable
+internal fun PlatformWelcomeArt() {
+    val colors = Modemade.tokens.colors
+    val columns = BookDots[0].length + 4
+    val rows = BookDots.size + 2
+    Canvas(Modifier.widthIn(max = 342.dp).fillMaxWidth().aspectRatio(columns / rows.toFloat())) {
+        val pitch = size.width / columns
+        for (row in 0 until rows) for (column in 0 until columns) {
+            val isLit = BookDots.getOrNull(row - 1)?.getOrNull(column - 2) == '#'
+            drawCircle(if (isLit) colors.onPage else colors.off, pitch * if (isLit) 0.33f else 0.14f, Offset((column + .5f) * pitch, (row + .5f) * pitch))
+        }
+    }
+}
+
+private val BookDots = listOf(
+    "..................",
+    "..####......####..",
+    ".#....##..##....#.",
+    ".#......##......#.",
+    ".#.###..##..###.#.",
+    ".#......##......#.",
+    ".#.###..##..###.#.",
+    ".#......##......#.",
+    ".#.####.##.####.#.",
+    "..................",
+)

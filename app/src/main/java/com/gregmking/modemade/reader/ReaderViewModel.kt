@@ -11,6 +11,9 @@ import com.gregmking.modemade.reader.data.ReaderRepository
 import com.gregmking.modemade.reader.data.TextWork
 import com.gregmking.modemade.reader.data.article.ArticleLoader
 import com.gregmking.modemade.reader.data.article.Text
+import com.gregmking.modemade.reader.data.backup.Backup
+import com.gregmking.modemade.reader.data.backup.LibrarySnapshot
+import com.gregmking.modemade.reader.data.backup.Restored
 import com.gregmking.modemade.reader.data.db.Article
 import com.gregmking.modemade.reader.data.db.ListedArticle
 import com.gregmking.modemade.reader.data.db.ListedSite
@@ -65,6 +68,9 @@ sealed interface Happened {
     data class Imported(val added: Int, val listed: Int) : Happened
     data object ImportFailed : Happened
     data object Exported : Happened
+    data object BackedUp : Happened
+    data object BackupFailed : Happened
+    data class RestoredFile(val added: Restored) : Happened
     data object ExportFailed : Happened
     data class Unfollowed(val title: String) : Happened
     /** An article left the list it was in. [before] brings it back. */
@@ -81,6 +87,8 @@ class ReaderViewModel @Inject constructor(
     private val texts: TextWork,
     val listening: Listening,
     private val notifier: Notifier,
+    private val backup: Backup,
+    private val library: LibrarySnapshot,
     private val clock: Clock,
     @ApplicationContext private val context: Context,
     /** What someone asked for is finished, also when they leave. */
@@ -119,7 +127,7 @@ class ReaderViewModel @Inject constructor(
         scope.launch { repository.checkIfOlderThan(STALE_MS); texts.start() }
     }
 
-    fun left() { leftAt = clock.millis(); listening.left() }
+    fun left() { leftAt = clock.millis(); listening.left(); library.saveSoon() }
 
     /** Looks for the site at what was typed, once the typing pauses. */
     fun find(text: String) {
@@ -200,6 +208,29 @@ class ReaderViewModel @Inject constructor(
                 withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(to, "wt")?.use { it.write(file) } ?: throw IOException("No file") }
                 Happened.Exported
             } catch (_: IOException) { Happened.ExportFailed } catch (_: OpmlException) { Happened.ExportFailed } catch (_: SecurityException) { Happened.ExportFailed })
+        }
+    }
+
+    fun backUp(to: Uri) = withFile(Happened.BackupFailed) {
+        backup.write(context.contentResolver.openOutputStream(to, "wt") ?: throw IOException("No file"))
+        _happened.emit(Happened.BackedUp)
+    }
+
+    fun restoreFrom(file: Uri) = withFile(Happened.ImportFailed) {
+        val added = backup.read(context.contentResolver.openInputStream(file) ?: throw IOException("No file"))
+        _happened.emit(Happened.RestoredFile(added))
+        repository.check()
+        texts.start()
+    }
+
+    private val _isMoving = MutableStateFlow(false)
+    /** A backup is being written or read. */
+    val isMoving: StateFlow<Boolean> = _isMoving.asStateFlow()
+
+    private fun withFile(failed: Happened, work: suspend () -> Unit) {
+        if (!_isMoving.compareAndSet(expect = false, update = true)) return
+        scope.launch {
+            try { work() } catch (_: IOException) { _happened.emit(failed) } catch (_: SecurityException) { _happened.emit(failed) } finally { _isMoving.value = false }
         }
     }
 

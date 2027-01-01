@@ -28,6 +28,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -64,6 +65,8 @@ import com.gregmking.modemade.reader.data.article.Page
 import com.gregmking.modemade.reader.data.article.PictureStore
 import com.gregmking.modemade.reader.data.article.Span
 import com.gregmking.modemade.reader.data.article.Text
+import com.gregmking.modemade.reader.data.backup.Backup
+import com.gregmking.modemade.reader.data.backup.LibrarySnapshot
 import com.gregmking.modemade.reader.data.db.Article
 import com.gregmking.modemade.reader.data.db.ArticleText
 import com.gregmking.modemade.reader.data.db.ListedArticle
@@ -74,6 +77,8 @@ import com.gregmking.modemade.reader.keep
 import com.gregmking.modemade.reader.listening.Heard
 import com.gregmking.modemade.reader.listening.Listening
 import com.gregmking.modemade.reader.listening.scriptOf
+import com.gregmking.modemade.reader.settings.Choices
+import com.gregmking.modemade.reader.settings.memorySettings
 import com.gregmking.modemade.reader.skinName
 import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
@@ -119,6 +124,8 @@ class ReaderScreenTest {
     private val listening = FakeListening()
     private lateinit var model: ReaderViewModel
     private var theme by mutableStateOf(ThemeMode.Light)
+    private var choices by mutableStateOf(Choices())
+    private var isNew by mutableStateOf(false)
     private var look by mutableStateOf(ReadingLook())
     private val now = System.currentTimeMillis()
 
@@ -135,8 +142,9 @@ class ReaderScreenTest {
         SingletonImageLoader.setUnsafe(ImageLoader.Builder(rule.activity).components {
             add(Interceptor { chain -> SuccessResult(scene(chain.request.data.toString()).asImage(), chain.request, DataSource.MEMORY) })
         }.build())
-        val repository = ReaderRepository(dao, SiteFinder(OkHttpClient()), Clock.systemUTC())
-        model = ReaderViewModel(repository, ArticleLoader(dao, offline, extractor, PictureStore(rule.activity)), { }, listening, Notifier(rule.activity, repository), Clock.systemUTC(), rule.activity, scope)
+        val repository = ReaderRepository(dao, SiteFinder(OkHttpClient()), memorySettings(), Clock.systemUTC())
+        val backup = Backup(dao, memorySettings(), Clock.systemUTC())
+        model = ReaderViewModel(repository, ArticleLoader(dao, offline, extractor, PictureStore(rule.activity)), { }, listening, Notifier(rule.activity, repository), backup, LibrarySnapshot(rule.activity, scope, backup), Clock.systemUTC(), rule.activity, scope)
     }
     @After fun stop() {
         runBlocking { scope.coroutineContext.job.cancelAndJoin() }
@@ -171,7 +179,7 @@ class ReaderScreenTest {
     }
 
     private fun show(tab: Tab = Tab.New) = rule.setContent {
-        ModemadeTheme(SelectedSkin, theme) { PlatformHaptics { FoldAwareWindow { ReaderScreen(model, theme, { theme = it }, look, { look = it }, rememberNavigation(tab)) } } }
+        ModemadeTheme(SelectedSkin, theme) { PlatformHaptics { FoldAwareWindow { ReaderScreen(model, theme, { theme = it }, look, { look = it }, choices, { choices = it }, isNew, { isNew = false }, rememberNavigation(tab)) } } }
     }
     private fun text(id: Int) = rule.activity.getString(id)
     private fun waitFor(words: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(words, substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -360,6 +368,58 @@ class ReaderScreenTest {
         rule.onNode(hasScrollToNodeAction()).performTouchInput { swipeDown(startY = centerY, endY = centerY + 200) }
         rule.waitForIdle()
         rule.onNodeWithContentDescription(text(R.string.share)).assertExists()
+    }
+
+    @Test fun `the first page leads to the search, and can be skipped`() {
+        isNew = true
+        show()
+        waitFor(text(R.string.welcome_detail))
+        both("welcome")
+        rule.onNodeWithText(text(R.string.skip)).performClick()
+        rule.waitForIdle()
+        assertEquals(false, isNew)
+        rule.onNodeWithText(text(R.string.sites_empty)).assertIsDisplayed()
+        isNew = true
+        rule.onNodeWithText(text(R.string.welcome_add)).performClick()
+        waitFor(text(R.string.import_list))
+        assertEquals(false, isNew)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w640dp-h360dp-land-420dpi", fontScale = 2f)
+    fun `all of the first page can be reached on a small screen with large text`() {
+        isNew = true
+        show()
+        rule.onNodeWithText(text(R.string.skip)).performScrollTo().assertIsDisplayed()
+        draw("welcome-small")
+    }
+
+    private fun openSettings() {
+        show()
+        rule.waitForIdle()
+        if (skinName == "oneui") { rule.onNodeWithContentDescription(text(R.string.more_options)).performClick(); rule.onNodeWithText(text(R.string.settings)).performClick() }
+        else rule.onNodeWithContentDescription(text(R.string.settings)).performClick()
+        waitFor(text(R.string.check_sites))
+    }
+
+    @Test fun `what is chosen in Settings is kept`() {
+        fill()
+        openSettings()
+        both("settings-filled")
+        rule.onNodeWithText(text(R.string.check_sites)).performClick()
+        waitFor(text(R.string.check_on_open))
+        both("settings-check")
+        rule.onNodeWithText(text(R.string.every_day)).performClick()
+        rule.onNodeWithText(text(R.string.wifi_only)).performClick()
+        rule.onNodeWithText(text(R.string.keep_read)).performScrollTo().performClick()
+        rule.onNodeWithText(text(R.string.always)).performClick()
+        rule.waitForIdle()
+        assertEquals(Choices(24, false, 0), choices)
+        rule.onNodeWithText(text(R.string.backup)).performScrollTo()
+        draw("settings-end")
+        rule.onNodeWithText(text(R.string.backup)).performClick()
+        waitFor(text(R.string.back_up_detail))
+        both("settings-backup")
     }
 
     @Test fun `text settings apply at once`() {

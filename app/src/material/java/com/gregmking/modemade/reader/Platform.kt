@@ -1,14 +1,18 @@
 package com.gregmking.modemade.reader
 
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -26,6 +30,7 @@ import com.gregmking.modemade.design.api.UiSymbol
 import com.gregmking.modemade.design.material.MaterialSection
 import com.gregmking.modemade.design.material.MaterialSignatureHaptics
 import com.gregmking.modemade.design.material.MaterialTabHead
+import com.gregmking.modemade.design.material.MaterialWelcomeArt
 
 @Composable
 internal fun PlatformHaptics(content: UiSlot) = MaterialSignatureHaptics(content)
@@ -54,3 +59,12 @@ internal fun PlatformSiteHead(title: String, address: String, icon: UiSlot?, act
     }
     actions()
 }
+
+internal const val PlatformWelcomeIsCentered = true
+
+@Composable
+internal fun PlatformWelcomeGround() = Unit
+
+/** An open book on a shape that slowly turns. */
+@Composable
+internal fun PlatformWelcomeArt() = MaterialWelcomeArt { Image(painterResource(R.drawable.ic_launcher_monochrome), null, Modifier.requiredSize(400.dp), colorFilter = ColorFilter.tint(Modemade.tokens.colors.accent)) }

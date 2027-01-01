@@ -12,6 +12,7 @@ import com.gregmking.modemade.reader.data.feed.Feed
 import com.gregmking.modemade.reader.data.feed.FeedItem
 import com.gregmking.modemade.reader.data.feed.FoundSite
 import com.gregmking.modemade.reader.data.feed.SiteFinder
+import com.gregmking.modemade.reader.settings.ReaderSettings
 import com.gregmking.modemade.web.FeedException
 import com.gregmking.modemade.web.OpmlFeed
 import java.io.IOException
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -45,7 +47,7 @@ data class SavedPage(val id: Long, val before: Article?)
 
 /** The sites someone follows and everything there is to read. */
 @Singleton
-class ReaderRepository @Inject constructor(private val dao: ReaderDao, private val finder: SiteFinder, private val clock: Clock) {
+class ReaderRepository @Inject constructor(private val dao: ReaderDao, private val finder: SiteFinder, private val settings: ReaderSettings, private val clock: Clock) {
     private val checking = Mutex()
     private val _isChecking = MutableStateFlow(false)
     val isChecking: StateFlow<Boolean> = _isChecking.asStateFlow()
@@ -98,7 +100,8 @@ class ReaderRepository @Inject constructor(private val dao: ReaderDao, private v
             val few = Semaphore(4)
             val results = coroutineScope { sites.map { site -> async { few.withPermit { check(site) } } }.awaitAll() }
             val now = clock.millis()
-            dao.deleteOld(now - TimeUnit.DAYS.toMillis(KEEP_READ_DAYS), now - TimeUnit.DAYS.toMillis(KEEP_UNREAD_DAYS))
+            val days = settings.choices.first().keepDays.toLong()
+            if (days == 0L) dao.deleteOld(0, 0) else dao.deleteOld(now - TimeUnit.DAYS.toMillis(days), now - TimeUnit.DAYS.toMillis(maxOf(days, KEEP_UNREAD_DAYS)))
             CheckResult(sites.size, results.count { it == null }, results.filterNotNull().flatten())
         } finally {
             _isChecking.value = false
@@ -198,7 +201,6 @@ class ReaderRepository @Inject constructor(private val dao: ReaderDao, private v
         const val MOST_AT_ONCE = 30
         private const val MIN_TEXT = 1_500
         private const val MAX_TEXT = 500_000
-        const val KEEP_READ_DAYS = 30L
         const val KEEP_UNREAD_DAYS = 90L
     }
 }

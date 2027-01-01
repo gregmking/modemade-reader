@@ -9,6 +9,11 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
+import com.gregmking.modemade.reader.data.backup.Library
+import com.gregmking.modemade.reader.data.backup.Restored
+import com.gregmking.modemade.reader.data.backup.asArticle
+import com.gregmking.modemade.reader.data.backup.asSite
+import com.gregmking.modemade.reader.data.backup.with
 import kotlinx.coroutines.flow.Flow
 
 /** An article in a list, with the picture of its site. */
@@ -17,12 +22,12 @@ data class ListedArticle(@Embedded val article: Article, @ColumnInfo("iconUrl") 
 /** What to add from an answer, and what to change. [texts] is the HTML that came with the new ones, by their key. */
 class Merged(val new: List<Article>, val changed: List<Article>, val texts: Map<String, String> = emptyMap())
 
-/** A site, and how many of its articles weren't read. */
 /** An article with the piece of its text where something was found. */
 data class FoundArticle(@Embedded val listed: ListedArticle, @ColumnInfo("excerpt") val excerpt: String) {
     companion object { const val MARK = '\u0001' }
 }
 
+/** A site, and how many of its articles weren't read. */
 data class ListedSite(@Embedded val site: Site, @ColumnInfo("unread") val unread: Int)
 
 private const val LISTED = "SELECT articles.*, sites.iconUrl AS iconUrl FROM articles LEFT JOIN sites ON sites.id = articles.siteId "
@@ -112,6 +117,30 @@ interface ReaderDao {
     @Insert suspend fun insert(article: Article): Long
     @Query("DELETE FROM articles WHERE id = :id") suspend fun delete(id: Long)
 
+    /** What a backup holds: all that isn't new. What is new its site brings again. */
+    @Query("SELECT * FROM articles WHERE savedAt IS NOT NULL OR readAt IS NOT NULL OR progress > 0 ORDER BY id") suspend fun toKeep(): List<Article>
+
+    /** Adds a backup to what is here: all of it, or nothing. */
+    @Transaction
+    suspend fun restore(library: Library, now: Long): Restored {
+        var sites = 0
+        var saved = 0
+        for (kept in library.sites) {
+            if (insert(kept.asSite()) != -1L) sites++ else if (kept.isNotifying) siteAt(kept.feedUrl)?.let { setNotifying(it.id, true) }
+        }
+        val ids = allSites().associate { it.feedUrl to it.id }
+        for (kept in library.articles) {
+            val siteId = kept.feedUrl?.let(ids::get)
+            val here = siteId?.let { ofKey(it, kept.key) } ?: articleAt(kept.url)
+            // Without its site there is no place to see one that wasn't saved.
+            if (here == null && siteId == null && kept.savedAt == null) continue
+            if (kept.savedAt != null && here?.savedAt == null) saved++
+            if (here == null) insert(kept.asArticle(siteId, now)) else update(listOf(here.with(kept)))
+        }
+        return Restored(sites, saved)
+    }
+
+    @Query("SELECT * FROM articles WHERE siteId = :siteId AND `key` = :key") suspend fun ofKey(siteId: Long, key: String): Article?
     @Query("SELECT json FROM article_texts WHERE articleId = :id") fun text(id: Long): Flow<String?>
     @Query("SELECT json FROM article_texts WHERE articleId = :id") suspend fun textNow(id: Long): String?
     @Query("SELECT EXISTS (SELECT 1 FROM article_texts WHERE articleId = :id)") suspend fun hasText(id: Long): Boolean

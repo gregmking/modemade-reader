@@ -14,6 +14,11 @@
     <string name="sites_empty">No sites yet</string>
     <string name="sites_empty_detail">Add the ones you like to read.</string>
 
+    <string name="welcome_detail">Follow the sites you read, and save articles for later.</string>
+    <string name="welcome_add">Add a site</string>
+    <string name="welcome_import">Import a list</string>
+    <string name="skip">Skip</string>
+
     <string name="checking">Checking your sites…</string>
 
     <string name="search_hint">Search or add a link</string>
@@ -153,7 +158,42 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="text_summary">%1$s, %2$s spacing</string>
+    <string name="spacing_tight_inline">tight</string>
+    <string name="spacing_normal_inline">normal</string>
+    <string name="spacing_wide_inline">wide</string>
+    <string name="articles">Articles</string>
+    <string name="check_sites">Check for new articles</string>
+    <plurals name="every_hours">
+        <item quantity="one">Every hour</item>
+        <item quantity="other">Every %1$d hours</item>
+    </plurals>
+    <string name="every_day">Once a day</string>
+    <string name="check_on_open">When you open Reader</string>
+    <string name="wifi_only">Download over Wi‑Fi only</string>
+    <string name="keep_read">Keep read articles</string>
+    <plurals name="days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="always">Always</string>
+    <string name="listening">Listening</string>
+    <string name="voice">Voice</string>
     <string name="library">Library</string>
+    <string name="backup">Back up and restore</string>
+    <string name="back_up">Back up</string>
+    <string name="back_up_detail">Sites, saved articles and settings</string>
+    <string name="restore">Restore</string>
+    <string name="restore_detail">Adds to what’s here</string>
+    <string name="backup_name">Reader backup %1$s.zip</string>
+    <string name="backed_up">Backup saved</string>
+    <string name="restored_nothing">Everything in this backup is already here</string>
+    <string name="restored">Restored %1$s</string>
+    <string name="restored_both">Restored %1$s and %2$s</string>
+    <plurals name="saved_count">
+        <item quantity="one">%1$d saved article</item>
+        <item quantity="other">%1$d saved articles</item>
+    </plurals>
     <string name="import_sites">Import sites</string>
     <string name="export_sites">Export sites</string>
     <string name="about">About</string>

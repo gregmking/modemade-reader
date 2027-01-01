@@ -1,12 +1,16 @@
 package com.gregmking.modemade.reader
 
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +18,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -21,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gregmking.modemade.design.api.AppButton
 import com.gregmking.modemade.design.api.AppIconButton
+import com.gregmking.modemade.design.api.AppIconMark
 import com.gregmking.modemade.design.api.AppSection
 import com.gregmking.modemade.design.api.AppSiteMark
 import com.gregmking.modemade.design.api.AppStyledText
@@ -66,4 +78,21 @@ internal fun PlatformSiteHead(title: String, address: String, icon: UiSlot?, act
     AppStyledText(title, Modemade.tokens.typography.display, Modifier.padding(top = 14.dp).semantics { heading() }, align = TextAlign.Center)
     AppText(address, Modifier.padding(top = 2.dp, bottom = 16.dp), TextRole.Supporting, TextTone.Secondary)
     actions()
+}
+
+internal const val PlatformWelcomeIsCentered = true
+
+/** The app's color, coming up from the end of the screen. */
+@Composable
+internal fun PlatformWelcomeGround() {
+    val glow = if (Modemade.tokens.colors.page.luminance() > 0.5f) Color(0xFF9FD8D0) else Color(0xFF0E4F4B)
+    Box(Modifier.fillMaxSize().drawBehind {
+        val end = Offset(size.width / 2, size.height)
+        drawRect(Brush.radialGradient(listOf(glow, glow.copy(alpha = 0f)), end, size.height * 0.42f))
+    })
+}
+
+@Composable
+internal fun PlatformWelcomeArt() = Box(Modifier.size(92.dp).clip(RoundedCornerShape(28.dp))) {
+    AppIconMark(painterResource(R.drawable.ic_launcher_foreground), painterResource(R.drawable.ic_launcher_background))
 }

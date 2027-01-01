@@ -67,6 +67,9 @@ internal fun pageIn(json: String): Page? {
         lead = page.lead?.takeIf { isWeb(it.url) }, blocks = page.blocks.take(MOST_BLOCKS).mapNotNull(::checked), words = page.words.coerceIn(0, MOST_JSON))
 }
 
+/** The same for a text from a backup. */
+internal fun Text.checked() = Text(blocks.take(MOST_BLOCKS).mapNotNull(::checked), lead?.takeIf { isWeb(it.url) })
+
 private fun checked(block: Block): Block? = when (block) {
     is Block.Paragraph -> block.copy(text = block.text.map(::checked)).takeIf { it.text.isNotEmpty() }
     is Block.Quote -> block.copy(text = block.text.map(::checked)).takeIf { it.text.isNotEmpty() }

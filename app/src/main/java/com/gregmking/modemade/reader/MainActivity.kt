@@ -38,8 +38,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             val theme by settings.theme.collectAsStateWithLifecycle()
             val look by settings.look.collectAsStateWithLifecycle()
+            val choices by settings.choices.collectAsStateWithLifecycle()
+            val isWelcomed by settings.isWelcomed.collectAsStateWithLifecycle()
             ModemadeTheme(SelectedSkin, theme ?: ThemeMode.System) {
-                PlatformHaptics { FoldAwareWindow { ReaderScreen(model, theme ?: ThemeMode.System, settings::setTheme, look, settings::setLook, wanted = wanted, onWanted = { wanted = null }) } }
+                PlatformHaptics { FoldAwareWindow { 
+                    ReaderScreen(model, theme ?: ThemeMode.System, settings::setTheme, look, settings::setLook, choices, settings::setChoices,
+                        isNew = isWelcomed == false, onWelcomed = settings::setWelcomed, wanted = wanted, onWanted = { wanted = null })
+                 } }
             }
         }
     }
@@ -59,13 +64,13 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
-    /** Android's splash stays until the theme is read, or the app would open in the wrong one for a moment. */
+    /** Android's splash stays until the settings are read, or the app would open in the wrong theme for a moment. */
     private fun waitForTheme() {
         val content = findViewById<View>(android.R.id.content)
         val giveUpAt = SystemClock.uptimeMillis() + FIRST_FRAME_LIMIT_MS
         content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
-                val isReady = settings.theme.value != null || SystemClock.uptimeMillis() >= giveUpAt
+                val isReady = settings.theme.value != null && settings.isWelcomed.value != null || SystemClock.uptimeMillis() >= giveUpAt
                 if (isReady) content.viewTreeObserver.removeOnPreDrawListener(this)
                 return isReady
             }
