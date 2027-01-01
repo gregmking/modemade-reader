@@ -1,3 +1,19 @@
 # Modemade Reader
 
-Follow the sites you read, and save articles for later. For Android, in three looks: Pixel, Nothing and Samsung One UI.
+Follow the sites you read, and save articles for later. For Android 13 and newer, in three looks: Pixel, Nothing and Samsung One UI. No account, and nothing in between you and the sites.
+
+It is being built, and there is no release yet. So far it has its three tabs, its settings and its looks.
+
+## Build
+
+```sh
+git clone --recurse-submodules https://github.com/gregmking/modemade-reader
+cd modemade-reader
+./gradlew :app:installMaterialDebug   # or Nothing, or Oneui
+```
+
+You need JDK 21 and the Android SDK 37.2. More in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Reader is part of Modemade, with [Music](https://github.com/gregmking/modemade-music), [Podcasts](https://github.com/gregmking/modemade-podcasts), [Voice](https://github.com/gregmking/modemade-voice) and [Search](https://github.com/gregmking/modemade-search). They share their design in [modemade-ui](https://github.com/gregmking/modemade-ui). It isn't affiliated with Google, Nothing or Samsung.
+
+[Privacy](PRIVACY.md) · [Notices](NOTICE.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
