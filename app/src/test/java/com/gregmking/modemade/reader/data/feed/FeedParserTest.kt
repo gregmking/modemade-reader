@@ -18,6 +18,11 @@ class FeedParserTest {
     private fun read(xml: String, at: String = "https://almanac.example/feed/") = FeedParser.parse(xml.trimIndent().byteInputStream(), KXmlParser(), at.toHttpUrl())
     private fun time(s: String) = Instant.parse(s).toEpochMilli()
 
+    @Test fun `the link to the rest isn't part of a summary`() {
+        assertEquals("Two dark nights.", plain("<p>Two dark nights.</p> <a data-post-id=\"7\" href=\"https://x.example/a\" class=\"more-link\">more…</a>"))
+        assertEquals("Read more about it", plain("Read <a href=\"https://x.example/a\">more about it</a>"))
+    }
+
     @Test fun `reads RSS as WordPress writes it`() {
         val feed = read("""
             <?xml version="1.0" encoding="UTF-8"?>

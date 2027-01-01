@@ -2,7 +2,8 @@ package com.gregmking.modemade.reader.data.feed
 
 import androidx.core.text.HtmlCompat
 
-private val Hidden = Regex("""<(script|style|figcaption)\b.*?</\1\s*>|<!--.*?-->""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+/** What isn't part of the words: code, captions, and the "more…" link that WordPress ends its summaries with. */
+private val Hidden = Regex("""<(script|style|figcaption)\b.*?</\1\s*>|<a\b[^<>]*\bmore-link\b[^<>]*>.*?</a\s*>|<!--.*?-->""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 private val Tag = Regex("""</?[a-zA-Z][^<>]*>""")
 private val Space = Regex("""[\s\u00A0\uFFFC]+""")
 
