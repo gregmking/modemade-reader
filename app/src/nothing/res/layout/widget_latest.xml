@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A home screen widget is RemoteViews, where only android:tint works; AppCompat's app:tint lint doesn't apply. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/modemade_widget_card"
+    android:clipToOutline="true"
+    tools:ignore="UseAppTint">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <TextView
+            android:id="@+id/widget_heading"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@font/modemade_widget_text"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="@string/tab_saved"
+            android:textColor="@color/modemade_widget_subtitle"
+            android:textSize="15sp" />
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/widget_count"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@font/modemade_widget_number"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:fallbackLineSpacing="false"
+            android:text="0"
+            android:textColor="@color/modemade_widget_title"
+            android:textSize="60dp" />
+
+        <TextView
+            android:id="@+id/widget_count_about"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/modemade_widget_text"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="@string/to_read"
+            android:textColor="@color/modemade_widget_title"
+            android:textSize="15sp" />
+    </LinearLayout>
+</FrameLayout>

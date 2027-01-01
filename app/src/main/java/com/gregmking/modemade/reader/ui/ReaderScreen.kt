@@ -2,17 +2,22 @@ package com.gregmking.modemade.reader.ui
 
 import android.content.ActivityNotFoundException
 import android.content.res.Resources
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -21,6 +26,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +39,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
@@ -68,6 +76,7 @@ import com.gregmking.modemade.design.api.UiMessageTimeout
 import com.gregmking.modemade.design.api.UiMessages
 import com.gregmking.modemade.design.api.UiSymbol
 import com.gregmking.modemade.design.api.decisions
+import com.gregmking.modemade.design.api.libraryPaneWidth
 import com.gregmking.modemade.design.api.rememberAppSearchState
 import com.gregmking.modemade.reader.Finding
 import com.gregmking.modemade.reader.Happened
@@ -84,7 +93,7 @@ import java.time.LocalDate
 /** The whole app: three tabs, the pages over them, and the search over everything. */
 @Composable
 internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (ThemeMode) -> Unit, look: ReadingLook, setLook: (ReadingLook) -> Unit,
-    choices: Choices = Choices(), setChoices: (Choices) -> Unit = {}, isNew: Boolean = false, onWelcomed: () -> Unit = {}, nav: Navigation = rememberNavigation(), wanted: Long? = null, onWanted: () -> Unit = {}) {
+    choices: Choices = Choices(), setChoices: (Choices) -> Unit = {}, isNew: Boolean = false, onWelcomed: () -> Unit = {}, nav: Navigation = rememberNavigation(), wanted: Wanted? = null, onWanted: () -> Unit = {}) {
     val context = LocalContext.current
     val search = rememberAppSearchState()
     val kept = rememberSaveableStateHolder()
@@ -98,7 +107,7 @@ internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (T
         if (place == null) { opened.forEach(kept::removeState); opened.clear() } else opened += place.key
     }
     // From the sheet that saves from other apps.
-    LaunchedEffect(wanted) { if (wanted != null) { onWelcomed(); search.close(); nav.open(Place(Place.Page.Article, wanted)); onWanted() } }
+    LaunchedEffect(wanted) { if (wanted != null) { onWelcomed(); search.close(); wanted.tab?.let(nav::select); wanted.article?.let { nav.open(Place(Place.Page.Article, it)) }; onWanted() } }
     val resources = LocalResources.current
     LaunchedEffect(model) { model.happened.collect { messages.show(messageFor(it, resources, model)) } }
     LaunchedEffect(model) { model.listening.failed.collect { messages.show(resources.getString(R.string.listening_failed)) } }
@@ -122,15 +131,20 @@ internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (T
         setRead = model::setRead, setSaved = model::setSaved, setArchived = model::setArchived, more = { more = it },
     )
 
-    CompositionLocalProvider(LocalUiMessages provides messages) {
-        if (isNew && !search.isOpen) WelcomePage(add = { onWelcomed(); search.open() }, import, skip = onWelcomed)
-        else AppPages(Shown(place, nav.depth), { from, to -> if (to.depth >= from.depth) PageMove.Open else PageMove.Close }, Modifier.fillMaxSize(),
-            back = if (place != null) Shown(nav.behind, nav.depth - 1) else null, onBack = { nav.back() }) { (at) ->
-            val back = { nav.back(at) }
-            if (at == null) Tabs(nav, model, search, actions, kept::SaveableStateProvider) else kept.SaveableStateProvider(at.key) {
+    var isFull by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(place == null) { if (place == null) isFull = false }
+
+    CompositionLocalProvider(LocalUiMessages provides messages) { BoxWithConstraints(Modifier.fillMaxSize()) {
+        // On a wide screen an article or a site stands beside the list it came from.
+        val pane = libraryPaneWidth(maxWidth - RAIL, maxHeight, LocalDensity.current.fontScale)
+        val isBeside = pane != null && place != null && place.page in BESIDE
+        fun backFrom(at: Place?) { if (isBeside && isFull && at == place) isFull = false else nav.back(at) }
+        val page: @Composable (Place) -> Unit = { at ->
+            val back = { backFrom(at) }
+            kept.SaveableStateProvider(at.key) {
                 when (at.page) {
                     Place.Page.Article -> ArticlePage(at.id, model, actions, look, setLook, ::openPage, { share(context, it.article.title, it.article.url) },
-                        { nav.open(Place(Place.Page.Site, it), at) }, { nav.replace(Place(Place.Page.Article, it), at) }, back)
+                        { nav.open(Place(Place.Page.Site, it), at) }, { nav.replace(Place(Place.Page.Article, it), at) }, if (isBeside && !isFull) ({ isFull = true }) else null, back)
                     Place.Page.Site -> SitePage(at.id, model, actions, back)
                     Place.Page.Settings -> SettingsPage(theme, setTheme, look, setLook, choices, setChoices, sites?.isNotEmpty() == true, files, { nav.open(Place(Place.Page.Licenses), at) }, back)
                     Place.Page.Licenses -> LicensesPage({ nav.open(Place(Place.Page.License, it.toLong()), at) }, back)
@@ -138,8 +152,26 @@ internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (T
                 }
             }
         }
+        val move = { from: Shown, to: Shown -> if (to.depth >= from.depth) PageMove.Open else PageMove.Close }
+        // Nothing of the list changes when a page opens beside it.
+        val over = if (isBeside) Shown(null, 0) else Shown(place, nav.depth)
+        if (isNew && !search.isOpen) WelcomePage(add = { onWelcomed(); search.open() }, import, skip = onWelcomed)
+        else AppPages(over, move, Modifier.fillMaxSize(), back = if (over.place != null) Shown(nav.behind.takeIf { pane == null || it?.page !in BESIDE }, nav.depth - 1) else null, onBack = { backFrom(nav.place) }) { (at) ->
+            if (at != null) page(at)
+            else Tabs(
+                nav, model, search,
+                if (!isBeside) actions else actions.beside(place.id.takeIf { place.page == Place.Page.Article } ?: 0) { nav.show(Place(Place.Page.Article, it.article.id)) },
+                pane.takeIf { isBeside }, isBeside && isFull,
+                beside = {
+                    Box(if (isFull) Modifier.fillMaxSize() else Modifier.fillMaxSize().safeDrawingPadding().padding(top = 12.dp, end = 12.dp, bottom = 12.dp).clip(RoundedCornerShape(28.dp))) {
+                        AppPages(Shown(place, nav.depth), move, Modifier.fillMaxSize()) { (open) -> if (open != null) page(open) }
+                    }
+                }, kept::SaveableStateProvider,
+            )
+        }
+        BackHandler(isBeside && !search.isOpen) { backFrom(place) }
         // On a tab it stands over the dock instead.
-        if (place != null || isNew) Box(Modifier.fillMaxSize().safeDrawingPadding(), Alignment.BottomCenter) { AppMessageBar(stringResource(R.string.close), Modifier.widthIn(max = 560.dp)) }
+        if (place != null && !isBeside || isNew) Box(Modifier.fillMaxSize().safeDrawingPadding(), Alignment.BottomCenter) { AppMessageBar(stringResource(R.string.close), Modifier.widthIn(max = 560.dp)) }
         LaunchedEffect(search) { snapshotFlow { search.field.text.toString() }.collect(model::find) }
         AppSearchPage(search, stringResource(R.string.search_hint), stringResource(R.string.back), stringResource(R.string.clear), onSearch = {}) {
             val finding by model.finding.collectAsStateWithLifecycle()
@@ -157,10 +189,15 @@ internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (T
             val siteId = listed.article.siteId?.takeIf { place != Place(Place.Page.Site, it) }
             ArticlePanel(listed, actions, { share(context, listed.article.title, listed.article.url) }, { openPage(listed.article.url) }, siteId?.let { { nav.open(Place(Place.Page.Site, it)) } }) { more = null }
         }
-    }
+    } }
 }
 
 private data class Shown(val place: Place?, val depth: Int)
+
+/** What opens beside a list. */
+private val BESIDE = setOf(Place.Page.Article, Place.Page.Site)
+/** What the tabs take at the side of a wide screen. */
+private val RAIL = 96.dp
 
 private fun messageFor(happened: Happened, resources: Resources, model: ReaderViewModel): UiMessage = when (happened) {
     is Happened.AllRead -> UiMessage(resources.getString(R.string.all_read), LabeledAction(resources.getString(R.string.undo), { model.unreadAgain(happened.ids) }))
@@ -190,11 +227,14 @@ private fun messageFor(happened: Happened, resources: Resources, model: ReaderVi
 }
 
 @Composable
-private fun Tabs(nav: Navigation, model: ReaderViewModel, search: AppSearchState, actions: ArticleActions, keep: @Composable (Any, @Composable () -> Unit) -> Unit) {
+private fun Tabs(nav: Navigation, model: ReaderViewModel, search: AppSearchState, actions: ArticleActions,
+    /** How wide the list is, with [beside] next to it. Null if it has all of the screen. */
+    pane: Dp?, isHidden: Boolean, beside: @Composable () -> Unit, keep: @Composable (Any, @Composable () -> Unit) -> Unit,
+) {
     val hint = stringResource(R.string.search_hint)
     AppScaffold(
         title = stringResource(R.string.launcher_name),
-        destinations = listOf(
+        destinations = if (isHidden) emptyList() else listOf(
             NavDestination(stringResource(R.string.tab_new), { AppSymbol(UiSymbol.New) }, { AppSymbol(UiSymbol.NewSelected) }),
             NavDestination(stringResource(R.string.tab_saved), { AppSymbol(UiSymbol.Bookmark) }, { AppSymbol(UiSymbol.BookmarkFilled) }),
             NavDestination(stringResource(R.string.tab_sites), { AppSymbol(UiSymbol.Sites) }),
@@ -204,24 +244,28 @@ private fun Tabs(nav: Navigation, model: ReaderViewModel, search: AppSearchState
         accessory = {
             Column {
                 AppMessageBar(stringResource(R.string.close))
-                model.listening.now.collectAsStateWithLifecycle().value?.let { heard -> SmallPlayer(heard, model.listening) { nav.open(Place(Place.Page.Article, heard.article.id), null) } }
+                model.listening.now.collectAsStateWithLifecycle().value?.takeIf { it.article.id != actions.selected }?.let { heard -> SmallPlayer(heard, model.listening) { val to = Place(Place.Page.Article, heard.article.id); if (pane == null) nav.open(to, null) else nav.show(to) } }
             }
         },
         edgeToEdge = true,
-        search = LabeledAction(hint, { search.open() }),
+        search = if (isHidden) null else LabeledAction(hint, { search.open() }),
     ) {
-        val openSettings = { nav.open(Place(Place.Page.Settings), null) }
-        AppPageTop(Modifier.fillMaxSize(), header = { AppSearchField(search, hint, actions = { PlatformActions(openSettings) }) }) {
-            AppPages(nav.tab, { _, _ -> PageMove.Sideways }, Modifier.fillMaxSize(), { from, to -> to.ordinal.compareTo(from.ordinal) },
-                back = Tab.New.takeIf { nav.tab != it && nav.place == null && !search.isOpen }, onBack = { nav.back(null) }) { tab ->
-                keep(tab) {
-                    when (tab) {
-                        Tab.New -> NewTab(model, actions, { search.open() }, openSettings)
-                        Tab.Saved -> SavedTab(model, actions, openSettings)
-                        Tab.Sites -> SitesTab(model, { nav.open(Place(Place.Page.Site, it), null) }, { search.open() }, openSettings)
+        val openSettings = { nav.open(Place(Place.Page.Settings)) }
+        Row(Modifier.fillMaxSize()) {
+            if (!isHidden) AppPageTop(if (pane == null) Modifier.fillMaxSize() else Modifier.width(pane).fillMaxHeight(),
+                header = { AppSearchField(search, hint, actions = { PlatformActions(openSettings) }) }) {
+                AppPages(nav.tab, { _, _ -> PageMove.Sideways }, Modifier.fillMaxSize(), { from, to -> to.ordinal.compareTo(from.ordinal) },
+                    back = Tab.New.takeIf { nav.tab != it && nav.place == null && !search.isOpen }, onBack = { nav.back(null) }) { tab ->
+                    keep(tab) {
+                        when (tab) {
+                            Tab.New -> NewTab(model, actions, { search.open() }, openSettings)
+                            Tab.Saved -> SavedTab(model, actions, openSettings)
+                            Tab.Sites -> SitesTab(model, if (pane == null) null else nav.place?.takeIf { it.page == Place.Page.Site }?.id ?: 0, { if (pane == null) nav.open(Place(Place.Page.Site, it), null) else nav.show(Place(Place.Page.Site, it)) }, { search.open() }, openSettings)
+                        }
                     }
                 }
             }
+            if (pane != null) Box(Modifier.weight(1f).fillMaxHeight()) { beside() }
         }
     }
 }
@@ -263,7 +307,7 @@ private fun SavedTab(model: ReaderViewModel, actions: ArticleActions, openSettin
             EmptyPage(if (isArchive) R.string.archive_empty else R.string.to_read_empty, if (isArchive) R.string.archive_empty_detail else R.string.saved_empty_detail)
         }
     }
-    if (Modemade.decisions.articles.wall) {
+    if (Modemade.decisions.articles.wall && actions.selected == null) {
         val grid = rememberLazyStaggeredGridState()
         AppPageScroll(grid)
         LazyVerticalStaggeredGrid(StaggeredGridCells.Adaptive(160.dp), Modifier.fillMaxSize(), grid, pagePadding(), verticalItemSpacing = 8.dp, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -286,7 +330,7 @@ private fun SavedTab(model: ReaderViewModel, actions: ArticleActions, openSettin
 }
 
 @Composable
-private fun SitesTab(model: ReaderViewModel, open: (Long) -> Unit, add: () -> Unit, openSettings: () -> Unit) {
+private fun SitesTab(model: ReaderViewModel, selected: Long?, open: (Long) -> Unit, add: () -> Unit, openSettings: () -> Unit) {
     val sites by model.sites.collectAsStateWithLifecycle()
     val shown = sites
     val addSite = LabeledAction(stringResource(R.string.add_site), add, icon = { AppSymbol(UiSymbol.Add) })
@@ -294,7 +338,7 @@ private fun SitesTab(model: ReaderViewModel, open: (Long) -> Unit, add: () -> Un
     TabPage(stringResource(R.string.tab_sites), addSite, openSettings) {
         if (shown == null) return@TabPage
         if (PlatformCountsSites) item("count") { PlatformSection(pluralStringResource(R.plurals.site_count, shown.size, shown.size), addSite) }
-        siteRows(shown, open)
+        siteRows(shown, open, selected)
     }
 }
 

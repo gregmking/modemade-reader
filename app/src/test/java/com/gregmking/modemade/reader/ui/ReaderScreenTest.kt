@@ -394,6 +394,33 @@ class ReaderScreenTest {
         draw("welcome-small")
     }
 
+    @Test
+    @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-240dpi")
+    fun `on a wide screen an article stands beside its list`() {
+        fillSaved()
+        show(Tab.Saved)
+        waitFor("Quadrantids")
+        draw("wide-list")
+        rule.onAllNodesWithText("Quadrantids", substring = true).onFirst().performClick()
+        waitFor("first big meteor shower")
+        both("wide")
+        // Another one from the list takes its place, and Back leads to the list alone.
+        rule.onAllNodesWithText("Every notable app", substring = true).onFirst().performClick()
+        rule.waitForIdle()
+        draw("wide-other")
+        rule.onNodeWithContentDescription(text(R.string.fill_screen)).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(text(R.string.to_read)).assertDoesNotExist()
+        draw("wide-full")
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.onNodeWithText(text(R.string.to_read)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(R.string.fill_screen)).assertIsDisplayed()
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription(text(R.string.fill_screen)).assertDoesNotExist()
+        rule.onNodeWithText(text(R.string.to_read)).assertIsDisplayed()
+    }
+
     private fun openSettings() {
         show()
         rule.waitForIdle()

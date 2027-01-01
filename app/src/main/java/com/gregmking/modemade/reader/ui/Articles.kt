@@ -52,7 +52,13 @@ internal class ArticleActions(
     val setSaved: (Long, Boolean) -> Unit,
     val setArchived: (Long, Boolean) -> Unit,
     val more: (ListedArticle) -> Unit,
-)
+    /** The article that is open beside the list. Null where a page takes the whole screen. */
+    val selected: Long? = null,
+) {
+    /** The same for a list with [id] open beside it. */
+    fun beside(id: Long, open: (ListedArticle) -> Unit) = ArticleActions(open, setRead, setSaved, setArchived, more, id)
+    fun isSelected(id: Long): Boolean? = selected?.let { it == id }
+}
 
 internal fun picture(url: String?): UiSlot? = url?.let { { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
 
@@ -85,16 +91,11 @@ internal fun ListedArticle.summary(now: Long): ArticleSummary = ArticleSummary(a
 
 /** How long it takes to read, or null while that isn't known. */
 @Composable
-internal fun lengthWords(article: Article): String? = article.words?.takeIf { it > 0 && !article.isPartial }?.let { ((it + WORDS_A_MINUTE / 2) / WORDS_A_MINUTE).coerceAtLeast(1) }
-    ?.let { pluralStringResource(R.plurals.minutes, it, it) }
-
-/** Started, and not read to the end. */
-internal val Article.isBegun get() = progress > 0f && progress < READ
+internal fun lengthWords(article: Article): String? = article.minutes?.let { pluralStringResource(R.plurals.minutes, it, it) }
 
 /** What is left of one that was begun. */
 @Composable
-private fun leftWords(article: Article): String? = article.words?.takeIf { article.isBegun && it > 0 }?.let { (it * (1 - article.progress) / WORDS_A_MINUTE).roundToInt().coerceAtLeast(1) }
-    ?.let { pluralStringResource(R.plurals.minutes_left, it, it) }
+private fun leftWords(article: Article): String? = article.minutesLeft?.let { pluralStringResource(R.plurals.minutes_left, it, it) }
 
 /** Articles that were saved, as rows. [isArchive] has the ones that were put away. */
 internal fun LazyListScope.savedRows(articles: List<ListedArticle>, now: Long, actions: ArticleActions, isArchive: Boolean) = items(articles.size, { articles[it].article.id }, { "article" }) { at ->
@@ -103,7 +104,7 @@ internal fun LazyListScope.savedRows(articles: List<ListedArticle>, now: Long, a
     AppArticleRow(listed.inSaved(now), { actions.open(listed) }, Modifier.animateItem().padding(top = if (at == 0) 0.dp else Modemade.tokens.spacing.groupGap), GroupPosition(at, articles.size), { actions.more(listed) }, stringResource(R.string.more_options),
         swipeStart = LabeledAction(stringResource(if (isArchive) R.string.unarchive else R.string.archive), { actions.setArchived(article.id, !isArchive) }, icon = { AppSymbol(if (isArchive) UiSymbol.Undo else UiSymbol.Archive) }),
         swipeEnd = LabeledAction(stringResource(R.string.unsave), { actions.setSaved(article.id, false) }, icon = { AppSymbol(UiSymbol.Remove) }),
-        interactionKey = article.id to isArchive)
+        interactionKey = article.id to isArchive, selected = actions.isSelected(article.id))
 }
 
 /** The same as a wall of cards. */
@@ -155,7 +156,7 @@ private fun ArticleRow(listed: ListedArticle, now: Long, actions: ArticleActions
     AppArticleRow(listed.summary(now), { actions.open(listed) }, modifier, position, { actions.more(listed) }, stringResource(R.string.more_options),
         swipeStart = LabeledAction(stringResource(if (isSaved) R.string.unsave else R.string.save), { actions.setSaved(article.id, !isSaved) }, icon = { AppSymbol(if (isSaved) UiSymbol.Remove else UiSymbol.Bookmark) }),
         swipeEnd = LabeledAction(stringResource(if (isRead) R.string.mark_unread else R.string.mark_read), { actions.setRead(article.id, !isRead) }, icon = { AppSymbol(if (isRead) UiSymbol.Undo else UiSymbol.Check) }),
-        interactionKey = article.id to (isSaved to isRead), showSite = showSite)
+        interactionKey = article.id to (isSaved to isRead), showSite = showSite, selected = actions.isSelected(article.id))
 }
 
 /** Everything there is to do with one article. */
@@ -181,7 +182,4 @@ internal fun ArticlePanel(listed: ListedArticle, actions: ArticleActions, share:
 }
 
 private const val ICON_PX = 192
-private const val WORDS_A_MINUTE = 230
-/** With this much of it, the last lines were on the screen. */
-internal const val READ = 0.97f
 private val TILES = floatArrayOf(1.6f, 1.15f, 1.35f)

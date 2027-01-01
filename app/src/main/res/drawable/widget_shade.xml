@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Under white words on a picture, which can be any color. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="270" android:centerColor="#40060A1E" android:centerY="0.5" android:endColor="#E0060A1E" android:startColor="#00060A1E" />
+</shape>

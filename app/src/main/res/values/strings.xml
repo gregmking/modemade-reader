@@ -149,6 +149,7 @@
     <string name="export_name">Reader sites.opml</string>
 
     <string name="back">Back</string>
+    <string name="fill_screen">Fill the screen</string>
     <string name="clear">Clear</string>
     <string name="close">Close</string>
     <string name="more_options">More options</string>
@@ -201,4 +202,9 @@
     <string name="feedback">Send feedback</string>
     <string name="privacy">Privacy</string>
     <string name="link_failed">No app can open this link</string>
+
+    <string name="widget_saved_description">What to read next</string>
+    <string name="widget_listening_description">Listen to an article</string>
+    <string name="widget_continue_description">The article you’re reading</string>
+    <string name="listen_to">Listen to %1$s</string>
 </resources>

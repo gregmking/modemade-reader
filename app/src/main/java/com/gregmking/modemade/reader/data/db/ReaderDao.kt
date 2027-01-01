@@ -55,6 +55,14 @@ interface ReaderDao {
     @Query("$LISTED WHERE savedAt IS NOT NULL ORDER BY savedAt DESC, articles.id DESC")
     fun saved(): Flow<List<ListedArticle>>
 
+    /** The newest that wasn't read. */
+    @Query("$LISTED WHERE articles.siteId IS NOT NULL AND readAt IS NULL ORDER BY publishedAt DESC, articles.id DESC LIMIT 1")
+    fun newest(): Flow<ListedArticle?>
+
+    /** The last one that was begun and not read to the end. */
+    @Query("$LISTED WHERE progress > 0 AND progress < ${Article.READ} AND archivedAt IS NULL ORDER BY readAt DESC, articles.id DESC LIMIT 1")
+    fun begun(): Flow<ListedArticle?>
+
     /** By its title or its site. [like] is a pattern, with \ before what stands for itself. */
     @Query("$LISTED WHERE articles.title LIKE :like ESCAPE '\\' OR articles.siteName LIKE :like ESCAPE '\\' ORDER BY savedAt IS NULL, publishedAt DESC LIMIT 100")
     suspend fun titled(like: String): List<ListedArticle>

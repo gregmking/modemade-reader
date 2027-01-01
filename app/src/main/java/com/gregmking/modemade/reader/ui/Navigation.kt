@@ -17,6 +17,9 @@ internal data class Place(val page: Page, val id: Long = 0) {
     val key get() = "${page.name}-$id"
 }
 
+/** What to open, asked for from outside the screens: an [article], or else a [tab]. */
+internal data class Wanted(val article: Long? = null, val tab: Tab? = null)
+
 /** Where someone is: a tab, and the pages opened over it. */
 internal class Navigation(tab: Tab = Tab.New, open: List<Place> = emptyList()) {
     var tab by mutableStateOf(tab)
@@ -33,6 +36,8 @@ internal class Navigation(tab: Tab = Tab.New, open: List<Place> = emptyList()) {
 
     /** [from] is the page that was tapped: one on its way out doesn't open anything. */
     fun open(to: Place, from: Place? = place) { if (from == place && to != place) opened += to }
+    /** From the list beside the pages: instead of all of them. */
+    fun show(to: Place) { if (to != place) { opened.clear(); opened += to } }
     /** Instead of the page that is open, so that Back doesn't go through everything that was read. */
     fun replace(to: Place, from: Place?) { if (from == place && from != null) opened[opened.lastIndex] = to }
     fun back(from: Place? = place) {

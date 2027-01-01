@@ -11,21 +11,27 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ExecutionException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The article that is being read aloud, and how far it is: [at] is a sentence of its [script]. */
 data class Heard(val article: Article, val script: Script, val at: Int, val isPlaying: Boolean, val speed: Float = 1f) {
     val sentence: Sentence get() = script.sentences[at.coerceIn(script.sentences.indices)]
     val progress: Float get() = if (script.totalMs == 0L) 0f else sentence.startMs.toFloat() / script.totalMs
+    /** In minutes, as it is said. */
+    val minutesLeft: Int get() = (real(script.totalMs - sentence.startMs) / 60_000f).roundToInt().coerceAtLeast(1)
     /** How long that takes at this speed. */
     fun real(ms: Long): Long = (ms / speed).toLong()
 }
@@ -66,6 +72,7 @@ class ListeningControl @Inject constructor(@ApplicationContext private val conte
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controller: MediaController? = null
     private var last: Job? = null
+    private var isShown = false
     override val now: StateFlow<Heard?> get() = state.now
     override val failed: SharedFlow<Unit> get() = state.failed
 
@@ -93,8 +100,20 @@ class ListeningControl @Inject constructor(@ApplicationContext private val conte
     override fun setSpeed(speed: Float) = ask { setPlaybackSpeed(speed) }
     override fun stop() = ask { pause(); clearMediaItems() }
 
-    override fun arrived() { if (now.value != null) ask { } }
-    override fun left() {
+    /** From a widget: pauses, goes on, or reads the article [id] from where it was left. Returns once that has happened. */
+    suspend fun press(id: Long) {
+        val isGoing = now.value?.takeIf { it.article.id == id }?.isPlaying == true
+        if (now.value?.article?.id == id) toggle() else start(id, Sentence.TITLE..Int.MAX_VALUE)
+        last?.join()
+        // The service stays only once it plays, if nothing else holds it.
+        if (!isGoing) withTimeoutOrNull(START_MS) { now.first { it?.article?.id == id && it.isPlaying }; delay(SETTLE_MS) }
+        if (!isShown) release()
+    }
+
+    override fun arrived() { isShown = true; if (now.value != null) ask { } }
+    override fun left() { isShown = false; release() }
+
+    private fun release() {
         val before = last
         last = scope.launch { before?.join(); controller?.release(); controller = null }
     }
@@ -102,5 +121,7 @@ class ListeningControl @Inject constructor(@ApplicationContext private val conte
     internal companion object {
         const val FIRST = "first"
         const val LAST = "last"
+        private const val START_MS = 7_000L
+        private const val SETTLE_MS = 500L
     }
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Not every skin's layouts have all of these. -->
+    <item name="widget_mark" type="id" />
+    <item name="widget_count" type="id" />
+    <item name="widget_count_about" type="id" />
+</resources>
