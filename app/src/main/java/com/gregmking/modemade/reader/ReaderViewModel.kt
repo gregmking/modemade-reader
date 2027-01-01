@@ -145,6 +145,8 @@ class ReaderViewModel @Inject constructor(
             if (isArchived) _happened.emit(Happened.Archived(before))
         }
     }
+    /** Goes on when they leave, which is when it matters. */
+    fun setPlace(id: Long, progress: Float, place: Int, offset: Int) { scope.launch { repository.setPlace(id, progress, place, offset) } }
     fun restore(before: Article) { scope.launch { repository.restore(before) } }
 
     /** Saves the page someone typed the address of. */

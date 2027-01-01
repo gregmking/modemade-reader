@@ -61,6 +61,7 @@ import com.gregmking.modemade.design.api.LocalUiMessages
 import com.gregmking.modemade.design.api.Modemade
 import com.gregmking.modemade.design.api.NavDestination
 import com.gregmking.modemade.design.api.PageMove
+import com.gregmking.modemade.design.api.ReadingLook
 import com.gregmking.modemade.design.api.ThemeMode
 import com.gregmking.modemade.design.api.UiMessage
 import com.gregmking.modemade.design.api.UiMessageTimeout
@@ -80,7 +81,7 @@ import com.gregmking.modemade.reader.data.db.ListedArticle
 
 /** The whole app: three tabs, the pages over them, and the search over everything. */
 @Composable
-internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (ThemeMode) -> Unit, nav: Navigation = rememberNavigation(), wanted: Long? = null, onWanted: () -> Unit = {}) {
+internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (ThemeMode) -> Unit, look: ReadingLook, setLook: (ReadingLook) -> Unit, nav: Navigation = rememberNavigation(), wanted: Long? = null, onWanted: () -> Unit = {}) {
     val context = LocalContext.current
     val search = rememberAppSearchState()
     val kept = rememberSaveableStateHolder()
@@ -117,7 +118,8 @@ internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (T
             val back = { nav.back(at) }
             if (at == null) Tabs(nav, model, search, actions, kept::SaveableStateProvider) else kept.SaveableStateProvider(at.key) {
                 when (at.page) {
-                    Place.Page.Article -> ArticlePage(at.id, model, actions, ::openPage, { nav.open(Place(Place.Page.Site, it), at) }, back)
+                    Place.Page.Article -> ArticlePage(at.id, model, actions, look, setLook, ::openPage, { share(context, it.article.title, it.article.url) },
+                        { nav.open(Place(Place.Page.Site, it), at) }, { nav.replace(Place(Place.Page.Article, it), at) }, back)
                     Place.Page.Site -> SitePage(at.id, model, actions, back)
                     Place.Page.Settings -> SettingsPage(theme, setTheme, sites?.isNotEmpty() == true, import, export, { nav.open(Place(Place.Page.Licenses), at) }, back)
                     Place.Page.Licenses -> LicensesPage({ nav.open(Place(Place.Page.License, it.toLong()), at) }, back)
@@ -233,12 +235,19 @@ private fun SavedTab(model: ReaderViewModel, actions: ArticleActions, openSettin
         LazyVerticalStaggeredGrid(StaggeredGridCells.Adaptive(160.dp), Modifier.fillMaxSize(), grid, pagePadding(), verticalItemSpacing = 8.dp, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item("head", span = StaggeredGridItemSpan.FullLine) { Column { PlatformTabHead(name, null, openSettings); choice() } }
             if (shown.isEmpty()) item("empty", span = StaggeredGridItemSpan.FullLine) { nothing() }
-            savedTiles(shown, now, actions)
+            savedTiles(if (isArchive) shown else shown.sortedByDescending { it.article.isBegun }, now, actions)
         }
     } else TabPage(name, null, openSettings) {
         item("choice") { choice() }
         if (shown.isEmpty()) item("empty") { nothing() }
-        savedRows(shown, now, actions, isArchive)
+        // What was begun comes first, and then the rest needs a name too.
+        val (begun, rest) = if (isArchive) emptyList<ListedArticle>() to shown else shown.partition { it.article.isBegun }
+        if (begun.isNotEmpty()) {
+            item("begun") { PlatformSection(stringResource(R.string.continue_reading)) }
+            savedRows(begun, now, actions, false)
+            if (rest.isNotEmpty()) item("rest") { PlatformSection(name) }
+        }
+        savedRows(rest, now, actions, isArchive)
     }
 }
 

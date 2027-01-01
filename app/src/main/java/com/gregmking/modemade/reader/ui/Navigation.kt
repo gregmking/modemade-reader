@@ -33,6 +33,8 @@ internal class Navigation(tab: Tab = Tab.New, open: List<Place> = emptyList()) {
 
     /** [from] is the page that was tapped: one on its way out doesn't open anything. */
     fun open(to: Place, from: Place? = place) { if (from == place && to != place) opened += to }
+    /** Instead of the page that is open, so that Back doesn't go through everything that was read. */
+    fun replace(to: Place, from: Place?) { if (from == place && from != null) opened[opened.lastIndex] = to }
     fun back(from: Place? = place) {
         if (from != place) return
         if (opened.isNotEmpty()) opened.removeAt(opened.lastIndex) else tab = Tab.New

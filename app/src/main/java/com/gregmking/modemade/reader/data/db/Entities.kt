@@ -53,6 +53,11 @@ data class Article(
     val isPartial: Boolean = false,
     /** How often its page couldn't be reached. */
     val tries: Int = 0,
+    /** How much of it was read, 0 to 1. */
+    val progress: Float = 0f,
+    /** Where that is: the piece at the top of the screen, and how far into it in pixels. */
+    val place: Int = 0,
+    val placeOffset: Int = 0,
     /** As its page says, such as "en-US". */
     val language: String? = null,
 ) {

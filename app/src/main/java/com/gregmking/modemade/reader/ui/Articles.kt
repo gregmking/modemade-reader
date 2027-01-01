@@ -43,6 +43,7 @@ import com.gregmking.modemade.reader.PlatformSection
 import com.gregmking.modemade.reader.R
 import com.gregmking.modemade.reader.data.db.Article
 import com.gregmking.modemade.reader.data.db.ListedArticle
+import kotlin.math.roundToInt
 
 /** What can be done with an article from a list. */
 internal class ArticleActions(
@@ -87,6 +88,14 @@ internal fun ListedArticle.summary(now: Long): ArticleSummary = ArticleSummary(a
 internal fun lengthWords(article: Article): String? = article.words?.takeIf { it > 0 && !article.isPartial }?.let { ((it + WORDS_A_MINUTE / 2) / WORDS_A_MINUTE).coerceAtLeast(1) }
     ?.let { pluralStringResource(R.plurals.minutes, it, it) }
 
+/** Started, and not read to the end. */
+internal val Article.isBegun get() = progress > 0f && progress < READ
+
+/** What is left of one that was begun. */
+@Composable
+private fun leftWords(article: Article): String? = article.words?.takeIf { article.isBegun && it > 0 }?.let { (it * (1 - article.progress) / WORDS_A_MINUTE).roundToInt().coerceAtLeast(1) }
+    ?.let { pluralStringResource(R.plurals.minutes_left, it, it) }
+
 /** Articles that were saved, as rows. [isArchive] has the ones that were put away. */
 internal fun LazyListScope.savedRows(articles: List<ListedArticle>, now: Long, actions: ArticleActions, isArchive: Boolean) = items(articles.size, { articles[it].article.id }, { "article" }) { at ->
     val listed = articles[at]
@@ -106,8 +115,8 @@ internal fun LazyStaggeredGridScope.savedTiles(articles: List<ListedArticle>, no
 
 /** Everything in Saved is saved, so that isn't said, and how long it takes matters more than when it was written. */
 @Composable
-private fun ListedArticle.inSaved(now: Long): ArticleSummary = ArticleSummary(article.title, article.siteName, lengthWords(article) ?: timeWords(LocalContext.current, article.publishedAt, now),
-    picture = remember(article.pictureUrl) { picture(article.pictureUrl) }, mark = siteIcon(iconUrl))
+internal fun ListedArticle.inSaved(now: Long): ArticleSummary = ArticleSummary(article.title, article.siteName, leftWords(article) ?: lengthWords(article) ?: timeWords(LocalContext.current, article.publishedAt, now),
+    picture = remember(article.pictureUrl) { picture(article.pictureUrl) }, mark = siteIcon(iconUrl), progress = article.progress.takeIf { article.isBegun })
 
 /** Articles by day, the newest one large if [hasLead]. [action] is about all of them. */
 internal fun LazyListScope.articlesByDay(articles: List<ListedArticle>, now: Long, actions: ArticleActions, hasLead: Boolean, showSite: Boolean = true, action: LabeledAction? = null) {
@@ -173,4 +182,6 @@ internal fun ArticlePanel(listed: ListedArticle, actions: ArticleActions, share:
 
 private const val ICON_PX = 192
 private const val WORDS_A_MINUTE = 230
+/** With this much of it, the last lines were on the screen. */
+internal const val READ = 0.97f
 private val TILES = floatArrayOf(1.6f, 1.15f, 1.35f)

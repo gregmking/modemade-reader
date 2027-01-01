@@ -37,7 +37,7 @@
             android:name=".SaveActivity"
             android:excludeFromRecents="true"
             android:exported="true"
-            android:label="@string/save_page"
+            android:label="@string/launcher_name"
             android:taskAffinity=""
             android:theme="@style/Theme.ModemadeReader.Sheet">
             <intent-filter>

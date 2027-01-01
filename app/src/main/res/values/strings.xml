@@ -26,7 +26,7 @@
     <string name="just_now">Just now</string>
 
     <string name="save">Save</string>
-    <string name="save_page">Save to read later</string>
+    <string name="save_page">Save it to read later</string>
     <string name="unsaved">Removed from Saved</string>
     <string name="to_read">To read</string>
     <string name="to_read_empty">All read</string>
@@ -47,6 +47,26 @@
     <string name="try_again">Try again</string>
     <string name="open_page">Open page</string>
     <string name="watch_video">Watch the video</string>
+    <string name="continue_reading">Continue</string>
+    <string name="next_saved">Next in Saved</string>
+    <string name="reading_progress">Read so far</string>
+    <string name="text_settings">Text settings</string>
+    <string name="text">Text</string>
+    <string name="text_sans">Sans</string>
+    <string name="text_serif">Serif</string>
+    <string name="text_mono">Mono</string>
+    <string name="text_size">Text size</string>
+    <string name="text_spacing">Spacing</string>
+    <string name="spacing_tight">Tight</string>
+    <string name="spacing_normal">Normal</string>
+    <string name="spacing_wide">Wide</string>
+    <string name="page_color">Page color</string>
+    <string name="page_automatic">Automatic</string>
+    <string name="page_sepia">Sepia</string>
+    <plurals name="minutes_left">
+        <item quantity="one">%1$d min left</item>
+        <item quantity="other">%1$d min left</item>
+    </plurals>
     <plurals name="minutes">
         <item quantity="one">%1$d min</item>
         <item quantity="other">%1$d min</item>

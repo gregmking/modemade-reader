@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "afda37328fbddca6af5a0e03e25a6095",
+    "identityHash": "643d45ce255fd608f8fe2dc25e6261d0",
     "entities": [
       {
         "tableName": "sites",
@@ -74,7 +74,7 @@
       },
       {
         "tableName": "articles",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `siteId` INTEGER, `key` TEXT NOT NULL, `url` TEXT NOT NULL, `title` TEXT NOT NULL, `siteName` TEXT NOT NULL, `author` TEXT, `summary` TEXT, `pictureUrl` TEXT, `publishedAt` INTEGER NOT NULL, `seenAt` INTEGER NOT NULL, `readAt` INTEGER, `savedAt` INTEGER, `archivedAt` INTEGER, `words` INTEGER, `isPartial` INTEGER NOT NULL, `tries` INTEGER NOT NULL, `language` TEXT, FOREIGN KEY(`siteId`) REFERENCES `sites`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `siteId` INTEGER, `key` TEXT NOT NULL, `url` TEXT NOT NULL, `title` TEXT NOT NULL, `siteName` TEXT NOT NULL, `author` TEXT, `summary` TEXT, `pictureUrl` TEXT, `publishedAt` INTEGER NOT NULL, `seenAt` INTEGER NOT NULL, `readAt` INTEGER, `savedAt` INTEGER, `archivedAt` INTEGER, `words` INTEGER, `isPartial` INTEGER NOT NULL, `tries` INTEGER NOT NULL, `progress` REAL NOT NULL, `place` INTEGER NOT NULL, `placeOffset` INTEGER NOT NULL, `language` TEXT, FOREIGN KEY(`siteId`) REFERENCES `sites`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -167,6 +167,24 @@
           {
             "fieldPath": "tries",
             "columnName": "tries",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "progress",
+            "columnName": "progress",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "place",
+            "columnName": "place",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "placeOffset",
+            "columnName": "placeOffset",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -312,7 +330,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'afda37328fbddca6af5a0e03e25a6095')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '643d45ce255fd608f8fe2dc25e6261d0')"
     ]
   }
 }

@@ -4,20 +4,6 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.os.Looper
-import com.gregmking.modemade.reader.data.FakeExtractor
-import com.gregmking.modemade.reader.data.article.ArticleJson
-import com.gregmking.modemade.reader.data.article.ArticleLoader
-import com.gregmking.modemade.reader.data.article.Block
-import com.gregmking.modemade.reader.data.article.Lead
-import com.gregmking.modemade.reader.data.article.Page
-import com.gregmking.modemade.reader.data.article.PictureStore
-import com.gregmking.modemade.reader.data.article.Span
-import com.gregmking.modemade.reader.data.article.Text
-import com.gregmking.modemade.reader.data.db.ArticleText
-import com.gregmking.modemade.reader.data.db.ListedArticle
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.hasScrollAction
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +14,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -35,12 +22,16 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
@@ -53,18 +44,33 @@ import coil3.intercept.Interceptor
 import coil3.request.SuccessResult
 import com.gregmking.modemade.design.api.FoldAwareWindow
 import com.gregmking.modemade.design.api.ModemadeTheme
+import com.gregmking.modemade.design.api.ReadingFont
+import com.gregmking.modemade.design.api.ReadingLook
+import com.gregmking.modemade.design.api.ReadingPage
 import com.gregmking.modemade.design.api.ThemeMode
 import com.gregmking.modemade.reader.PlatformHaptics
 import com.gregmking.modemade.reader.R
 import com.gregmking.modemade.reader.ReaderViewModel
 import com.gregmking.modemade.reader.SelectedSkin
+import com.gregmking.modemade.reader.data.FakeExtractor
 import com.gregmking.modemade.reader.data.ReaderRepository
+import com.gregmking.modemade.reader.data.article.ArticleJson
+import com.gregmking.modemade.reader.data.article.ArticleLoader
+import com.gregmking.modemade.reader.data.article.Block
+import com.gregmking.modemade.reader.data.article.Lead
+import com.gregmking.modemade.reader.data.article.Page
+import com.gregmking.modemade.reader.data.article.PictureStore
+import com.gregmking.modemade.reader.data.article.Span
+import com.gregmking.modemade.reader.data.article.Text
 import com.gregmking.modemade.reader.data.db.Article
+import com.gregmking.modemade.reader.data.db.ArticleText
+import com.gregmking.modemade.reader.data.db.ListedArticle
 import com.gregmking.modemade.reader.data.db.ReaderDatabase
 import com.gregmking.modemade.reader.data.db.Site
 import com.gregmking.modemade.reader.data.feed.SiteFinder
 import com.gregmking.modemade.reader.keep
 import com.gregmking.modemade.reader.skinName
+import java.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -77,16 +83,16 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.junit.Assert.assertEquals
-import java.time.Clock
 
 /** The pages with something in them. The headlines are made up, except for those from the mockups' feeds. */
 @OptIn(DelicateCoilApi::class)
@@ -100,8 +106,11 @@ class ReaderScreenTest {
     private val db by lazy { Room.inMemoryDatabaseBuilder(rule.activity, ReaderDatabase::class.java).build() }
     private val dao by lazy { db.dao() }
     private val extractor = FakeExtractor()
+    /** The addresses in these articles are made up. */
+    private val offline = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("Offline") }.build()
     private lateinit var model: ReaderViewModel
     private var theme by mutableStateOf(ThemeMode.Light)
+    private var look by mutableStateOf(ReadingLook())
     private val now = System.currentTimeMillis()
 
     @Before fun start() {
@@ -118,7 +127,7 @@ class ReaderScreenTest {
             add(Interceptor { chain -> SuccessResult(scene(chain.request.data.toString()).asImage(), chain.request, DataSource.MEMORY) })
         }.build())
         val repository = ReaderRepository(dao, SiteFinder(OkHttpClient()), Clock.systemUTC())
-        model = ReaderViewModel(repository, ArticleLoader(dao, OkHttpClient(), extractor, PictureStore(rule.activity)), { }, Clock.systemUTC(), rule.activity, scope)
+        model = ReaderViewModel(repository, ArticleLoader(dao, offline, extractor, PictureStore(rule.activity)), { }, Clock.systemUTC(), rule.activity, scope)
     }
     @After fun stop() {
         runBlocking { scope.coroutineContext.job.cancelAndJoin() }
@@ -153,7 +162,7 @@ class ReaderScreenTest {
     }
 
     private fun show(tab: Tab = Tab.New) = rule.setContent {
-        ModemadeTheme(SelectedSkin, theme) { PlatformHaptics { FoldAwareWindow { ReaderScreen(model, theme, { theme = it }, rememberNavigation(tab)) } } }
+        ModemadeTheme(SelectedSkin, theme) { PlatformHaptics { FoldAwareWindow { ReaderScreen(model, theme, { theme = it }, look, { look = it }, rememberNavigation(tab)) } } }
     }
     private fun text(id: Int) = rule.activity.getString(id)
     private fun waitFor(words: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(words, substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -249,13 +258,20 @@ class ReaderScreenTest {
         draw("add-unreachable")
     }
 
+    private fun words(vararg of: String) = Block.Paragraph(of.map { Span(it) })
     private val quadrantids = Text(listOf(
         Block.Paragraph(listOf(Span("The Quadrantids are the first big meteor shower of the year, and "), Span("one of the shortest", link = "https://a.example/short"), Span(". The best night is usually January 3."))),
-        Block.Heading("When to look"),
-        Block.Paragraph(listOf(Span("Go outside after midnight and give your eyes "), Span("twenty minutes", strong = true), Span(" to get used to the dark."))),
+        words("This year, the best night runs from January 3 into the early morning of January 4. Go out after midnight and stay until dawn."),
+        words("The peak lasts only about six hours. The night before or after shows far fewer."),
+        Block.Heading("Where to look"),
+        Block.Paragraph(listOf(Span("Face northeast, near the handle of the "), Span("Big Dipper", strong = true), Span(". A wide, dark view matters more than anything you could bring."))),
         Block.Picture("https://a.example/dome.jpg", 1200, 700, "A dome under the stars", "Clear skies help more than a telescope."),
-        Block.Quote(listOf(Span("You only need a blanket and some patience."))),
-        Block.Points(listOf(listOf(Span("Face northeast")), listOf(Span("Keep your phone away")))),
+        Block.Quote(listOf(Span("Give your eyes twenty minutes. The sky fills in slowly, and then all at once."))),
+        Block.Heading("What to bring"),
+        Block.Points(listOf(listOf(Span("Warm layers, and one more than you think")), listOf(Span("A chair that leans back")), listOf(Span("A red light, so your eyes stay used to the dark")))),
+        words("The Moon is a thin crescent that night and sets early, so the sky stays dark until dawn. In a town, look for a park or a roof without lamps, and keep the nearest light behind you."),
+        words("If clouds cover your sky, try the next morning. There will be fewer meteors, but the bright ones are worth getting up for."),
+        words("After that, the next large shower is the Lyrids in April, with the Eta Aquariids following in early May."),
         Block.Video("https://www.youtube.com/watch?v=abcdefghijk"),
     ), Lead("https://a.example/sky.jpg", 1600, 900))
 
@@ -293,15 +309,94 @@ class ReaderScreenTest {
         waitFor("Quadrantids")
     }
 
-    @Test fun `a saved article opens with all its parts`() {
+    private fun openQuadrantids() {
         fillSaved(); show(Tab.Saved)
-        waitFor("Quadrantids")
+        waitFor("TechCrunch")
+        // In large text it is further down.
+        scrollTo("Quadrantids")
         rule.onNodeWithText("Quadrantids", substring = true).performClick()
         waitFor("first big meteor shower")
+    }
+    private fun scrollTo(words: String) = rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(words, substring = true))
+
+    @Test fun `a saved article opens with all its parts`() {
+        openQuadrantids()
         both("article")
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText(text(R.string.watch_video)))
-        draw("article-end")
+        scrollTo(text(R.string.watch_video))
+        draw("article-middle")
+        scrollTo(text(R.string.next_saved))
+        both("article-end")
         assertEquals(0, extractor.asked)
+        rule.onNodeWithText("Every notable app", substring = true).assertExists()
+    }
+
+    @Test fun `the place is kept, and Saved continues from there`() {
+        openQuadrantids()
+        scrollTo("If clouds cover")
+        rule.onNodeWithContentDescription(text(R.string.reading_progress)).assertExists()
+        rule.onNodeWithContentDescription(text(R.string.back)).performClick()
+        waitFor("min left")
+        both("saved-continue")
+        rule.onNodeWithText("Quadrantids", substring = true).performClick()
+        waitFor("If clouds cover")
+        rule.onNodeWithText("first big meteor shower", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun `the toolbar makes room while reading on`() {
+        openQuadrantids()
+        rule.onNodeWithContentDescription(text(R.string.share)).assertExists()
+        rule.onNode(hasScrollToNodeAction()).performTouchInput { swipeUp(endY = centerY) }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription(text(R.string.share)).assertDoesNotExist()
+        rule.onNode(hasScrollToNodeAction()).performTouchInput { swipeDown(startY = centerY, endY = centerY + 200) }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription(text(R.string.share)).assertExists()
+    }
+
+    @Test fun `text settings apply at once`() {
+        openQuadrantids()
+        rule.onNodeWithContentDescription(text(R.string.text_settings)).performClick()
+        waitFor(text(R.string.page_color))
+        draw("text-settings")
+        rule.onNodeWithText(text(R.string.text_serif)).performClick()
+        rule.onNodeWithText(text(R.string.page_sepia)).performClick()
+        rule.waitForIdle()
+        assertEquals(ReadingLook(font = ReadingFont.Serif, page = ReadingPage.Sepia), look)
+    }
+
+    @Test fun `an article keeps the look someone chose`() {
+        look = ReadingLook(ReadingFont.Serif, 4, page = ReadingPage.Sepia)
+        openQuadrantids()
+        draw("article-sepia")
+    }
+
+    @Test fun `everything can be read in the largest text`() {
+        RuntimeEnvironment.setFontScale(2f)
+        openQuadrantids()
+        draw("article-large")
+        scrollTo(text(R.string.next_saved))
+        draw("article-end-large")
+        rule.onNodeWithContentDescription(text(R.string.back)).performClick()
+        waitFor(text(R.string.tab_saved))
+        draw("saved-large")
+    }
+
+    @Test fun `with a screen reader the toolbar stays`() {
+        shadowOf(rule.activity.getSystemService(android.view.accessibility.AccessibilityManager::class.java)).setTouchExplorationEnabled(true)
+        openQuadrantids()
+        rule.onNode(hasScrollToNodeAction()).performTouchInput { swipeUp(endY = centerY) }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription(text(R.string.share)).assertExists()
+    }
+
+    @Test fun `archiving at the end goes back, and can be undone`() {
+        openQuadrantids()
+        scrollTo(text(R.string.next_saved))
+        rule.onNodeWithText(text(R.string.archive)).performClick()
+        waitFor(text(R.string.archived))
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Quadrantids", substring = true).fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithText(text(R.string.undo)).performClick()
+        waitFor("Quadrantids")
     }
 
     @Test fun `one that wasn't saved in full says so, and can be tried again`() {
