@@ -4,6 +4,20 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.os.Looper
+import com.gregmking.modemade.reader.data.FakeExtractor
+import com.gregmking.modemade.reader.data.article.ArticleJson
+import com.gregmking.modemade.reader.data.article.ArticleLoader
+import com.gregmking.modemade.reader.data.article.Block
+import com.gregmking.modemade.reader.data.article.Lead
+import com.gregmking.modemade.reader.data.article.Page
+import com.gregmking.modemade.reader.data.article.PictureStore
+import com.gregmking.modemade.reader.data.article.Span
+import com.gregmking.modemade.reader.data.article.Text
+import com.gregmking.modemade.reader.data.db.ArticleText
+import com.gregmking.modemade.reader.data.db.ListedArticle
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollAction
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,6 +99,7 @@ class ReaderScreenTest {
     private val server = MockWebServer()
     private val db by lazy { Room.inMemoryDatabaseBuilder(rule.activity, ReaderDatabase::class.java).build() }
     private val dao by lazy { db.dao() }
+    private val extractor = FakeExtractor()
     private lateinit var model: ReaderViewModel
     private var theme by mutableStateOf(ThemeMode.Light)
     private val now = System.currentTimeMillis()
@@ -102,7 +117,8 @@ class ReaderScreenTest {
         SingletonImageLoader.setUnsafe(ImageLoader.Builder(rule.activity).components {
             add(Interceptor { chain -> SuccessResult(scene(chain.request.data.toString()).asImage(), chain.request, DataSource.MEMORY) })
         }.build())
-        model = ReaderViewModel(ReaderRepository(dao, SiteFinder(OkHttpClient()), Clock.systemUTC()), Clock.systemUTC(), rule.activity, scope)
+        val repository = ReaderRepository(dao, SiteFinder(OkHttpClient()), Clock.systemUTC())
+        model = ReaderViewModel(repository, ArticleLoader(dao, OkHttpClient(), extractor, PictureStore(rule.activity)), { }, Clock.systemUTC(), rule.activity, scope)
     }
     @After fun stop() {
         runBlocking { scope.coroutineContext.job.cancelAndJoin() }
@@ -174,7 +190,7 @@ class ReaderScreenTest {
         waitFor("How to make")
         rule.onNodeWithText("How to make", substring = true).performClick()
         rule.waitUntil(5_000) { runBlocking { dao.unreadIds().size } == 4 }
-        assertEquals("https://a.example/180000", shadowOf(rule.activity).nextStartedActivity.dataString)
+        rule.onNodeWithContentDescription(text(R.string.back)).performClick()
         // It doesn't leave the list under the finger.
         rule.onNodeWithText("How to make", substring = true).assertIsDisplayed()
     }
@@ -231,5 +247,84 @@ class ReaderScreenTest {
         rule.onAllNodes(hasSetTextAction()).onLast().performTextInput(server.url("/nothing").toString())
         waitFor(text(R.string.unreachable))
         draw("add-unreachable")
+    }
+
+    private val quadrantids = Text(listOf(
+        Block.Paragraph(listOf(Span("The Quadrantids are the first big meteor shower of the year, and "), Span("one of the shortest", link = "https://a.example/short"), Span(". The best night is usually January 3."))),
+        Block.Heading("When to look"),
+        Block.Paragraph(listOf(Span("Go outside after midnight and give your eyes "), Span("twenty minutes", strong = true), Span(" to get used to the dark."))),
+        Block.Picture("https://a.example/dome.jpg", 1200, 700, "A dome under the stars", "Clear skies help more than a telescope."),
+        Block.Quote(listOf(Span("You only need a blanket and some patience."))),
+        Block.Points(listOf(listOf(Span("Face northeast")), listOf(Span("Keep your phone away")))),
+        Block.Video("https://www.youtube.com/watch?v=abcdefghijk"),
+    ), Lead("https://a.example/sky.jpg", 1600, 900))
+
+    private fun fillSaved() = runBlocking {
+        fill()
+        suspend fun saved(title: String, site: String, words: Int, archived: Boolean = false, partial: Boolean = false, text: Text? = null) = dao.insert(Article(siteId = null, key = title, url = "https://a.example/$title", title = title, siteName = site,
+            publishedAt = now - 30 * hour, seenAt = now, savedAt = now, archivedAt = if (archived) now else null, words = words, isPartial = partial, author = "Ada Vale", pictureUrl = "https://a.example/$title.jpg"))
+            .also { id -> text?.let { dao.insert(ArticleText(id, ArticleJson.encodeToString(Text.serializer(), it))) } }
+        saved("When is the best night to see the Quadrantids?", "Night Sky Almanac", 1400, text = quadrantids)
+        saved("The government squeezes in one more startup stake", "TechCrunch", 120, partial = true, text = Text(listOf(Block.Paragraph(listOf(Span("As the year draws to a close, the government is lining up one last stake."))))))
+        saved("How to make an old laptop feel new again", "WIRED", 1800)
+        saved("Every notable app that died this year", "Android Authority", 2100)
+        saved("A reading lamp that gets out of the way", "The Verge", 700, archived = true)
+    }
+
+    @Test fun `Saved keeps what is to be read apart from the archive`() {
+        fillSaved(); show(Tab.Saved)
+        waitFor("Quadrantids")
+        both("saved")
+        rule.onNodeWithText("A reading lamp", substring = true).assertDoesNotExist()
+        rule.onAllNodesWithText(text(R.string.archive_tab)).onFirst().performClick()
+        waitFor("A reading lamp")
+        rule.onNodeWithText("Quadrantids", substring = true).assertDoesNotExist()
+        draw("saved-archive")
+    }
+
+    @Test fun `removing from Saved can be undone`() {
+        fillSaved(); show(Tab.Saved)
+        waitFor("Quadrantids")
+        rule.onNodeWithText("Quadrantids", substring = true).performTouchInput { longClick() }
+        button(R.string.unsave).performClick()
+        waitFor(text(R.string.unsaved))
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Quadrantids", substring = true).fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithText(text(R.string.undo)).performClick()
+        waitFor("Quadrantids")
+    }
+
+    @Test fun `a saved article opens with all its parts`() {
+        fillSaved(); show(Tab.Saved)
+        waitFor("Quadrantids")
+        rule.onNodeWithText("Quadrantids", substring = true).performClick()
+        waitFor("first big meteor shower")
+        both("article")
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText(text(R.string.watch_video)))
+        draw("article-end")
+        assertEquals(0, extractor.asked)
+    }
+
+    @Test fun `one that wasn't saved in full says so, and can be tried again`() {
+        fillSaved(); show(Tab.Saved)
+        waitFor("The government")
+        rule.onNodeWithText("The government", substring = true).performClick()
+        waitFor(text(R.string.partial))
+        both("article-partial")
+        rule.onNodeWithText(text(R.string.open_page)).performClick()
+        assertEquals("https://a.example/The%20government%20squeezes%20in%20one%20more%20startup%20stake", shadowOf(rule.activity).nextStartedActivity.dataString!!.replace(" ", "%20"))
+        extractor.loaded = Page(blocks = listOf(Block.Paragraph(listOf(Span("All of it is here now.")))), words = 500)
+        rule.onNodeWithText(text(R.string.try_again)).performClick()
+        waitFor("All of it is here now.")
+        rule.onNodeWithText(text(R.string.partial)).assertDoesNotExist()
+    }
+
+    @Test fun `the sheet says what was saved`() {
+        val listed = ListedArticle(Article(id = 1, siteId = null, key = "a", url = "https://a.example/", title = "How to make an old laptop feel new again", siteName = "WIRED", publishedAt = now, seenAt = now, savedAt = now, pictureUrl = "https://a.example/laptop.jpg"), null)
+        var undone = 0
+        rule.setContent { ModemadeTheme(SelectedSkin, theme) { PlatformHaptics { SaveSheet(listed, { undone++ }, {}, {}) } } }
+        waitFor("old laptop")
+        both("save-sheet")
+        rule.onNodeWithText(text(R.string.undo)).performClick()
+        assertEquals(1, undone)
     }
 }

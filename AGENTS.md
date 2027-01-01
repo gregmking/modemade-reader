@@ -28,6 +28,7 @@ A new checkout needs `git submodule update --init` and an SDK path in `ANDROID_H
 
 - Reader contacts only the sites someone follows, saves from or opens. No analytics, and nothing about the reader in a request.
 - Everything a site sends is untrusted: read it within limits, and open only web addresses from it.
+- Never show a web page inside Reader, or run its scripts except in `WebViewExtractor.loaded`, which only a tap on Try again leads to.
 - A check never undoes what someone did meanwhile, and never removes a saved article.
 - Keep user-visible strings in resources. They don't explain what is plain to see.
 

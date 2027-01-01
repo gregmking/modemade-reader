@@ -26,6 +26,31 @@
     <string name="just_now">Just now</string>
 
     <string name="save">Save</string>
+    <string name="save_page">Save to read later</string>
+    <string name="unsaved">Removed from Saved</string>
+    <string name="to_read">To read</string>
+    <string name="to_read_empty">All read</string>
+    <string name="archive_tab">Archive</string>
+    <string name="archive_empty">Nothing archived</string>
+    <string name="archive_empty_detail">Archive an article when you’re done with it.</string>
+    <string name="archive">Archive</string>
+    <string name="unarchive">Move to To read</string>
+    <string name="archived">Archived</string>
+    <string name="save_no_link">There’s no link to save</string>
+    <string name="article_loading">Getting the article…</string>
+    <string name="article_failed">Couldn’t get the article</string>
+    <string name="article_failed_detail">Check your connection.</string>
+    <string name="partial">Only the start was saved</string>
+    <string name="partial_none">The article couldn’t be saved</string>
+    <string name="partial_detail">It may need a subscription, or the site blocked it.</string>
+    <string name="partial_again">There’s nothing more to get</string>
+    <string name="try_again">Try again</string>
+    <string name="open_page">Open page</string>
+    <string name="watch_video">Watch the video</string>
+    <plurals name="minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
     <string name="unsave">Remove from Saved</string>
     <string name="mark_read">Mark as read</string>
     <string name="mark_unread">Mark as unread</string>

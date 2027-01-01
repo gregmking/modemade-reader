@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.Flow
 /** An article in a list, with the picture of its site. */
 data class ListedArticle(@Embedded val article: Article, @ColumnInfo("iconUrl") val iconUrl: String?)
 
-/** What to add from an answer, and what to change. */
-class Merged(val new: List<Article>, val changed: List<Article>)
+/** What to add from an answer, and what to change. [texts] is the HTML that came with the new ones, by their key. */
+class Merged(val new: List<Article>, val changed: List<Article>, val texts: Map<String, String> = emptyMap())
 
 /** A site, and how many of its articles weren't read. */
 data class ListedSite(@Embedded val site: Site, @ColumnInfo("unread") val unread: Int)
@@ -73,11 +73,45 @@ interface ReaderDao {
      * the site was asked: someone may have read or saved one meanwhile. Nothing happens if the site was unfollowed since.
      */
     @Transaction
-    suspend fun store(site: Site, merge: (List<Article>) -> Merged): List<Article> {
+    suspend fun store(site: Site, urls: List<String>, merge: (List<Article>) -> Merged): List<Article> {
         if (update(site) == 0) return emptyList()
-        val merged = merge(known(site.id))
+        // Saved by its address, or from when the site was followed before: the same article, and not a second one.
+        val stray = urls.chunked(500).flatMap { withoutSite(it) }
+        val merged = merge(known(site.id) + stray)
         if (merged.changed.isNotEmpty()) update(merged.changed)
-        return insert(merged.new).mapIndexedNotNull { i, id -> if (id == -1L) null else merged.new[i].copy(id = id) }
+        val added = insert(merged.new).mapIndexedNotNull { i, id -> if (id == -1L) null else merged.new[i].copy(id = id) }
+        added.forEach { article -> merged.texts[article.key]?.let { insert(FeedText(article.id, it)) } }
+        return added
+    }
+
+    @Query("SELECT * FROM articles WHERE siteId IS NULL AND url IN (:urls)") suspend fun withoutSite(urls: List<String>): List<Article>
+    @Query("$LISTED WHERE articles.id = :id") fun listed(id: Long): Flow<ListedArticle?>
+    @Query("SELECT * FROM articles WHERE url = :url ORDER BY savedAt IS NULL, siteId IS NULL LIMIT 1") suspend fun articleAt(url: String): Article?
+    @Insert suspend fun insert(article: Article): Long
+    @Query("DELETE FROM articles WHERE id = :id") suspend fun delete(id: Long)
+
+    @Query("SELECT json FROM article_texts WHERE articleId = :id") fun text(id: Long): Flow<String?>
+    @Query("SELECT json FROM article_texts WHERE articleId = :id") suspend fun textNow(id: Long): String?
+    @Query("SELECT EXISTS (SELECT 1 FROM article_texts WHERE articleId = :id)") suspend fun hasText(id: Long): Boolean
+    @Query("SELECT html FROM feed_texts WHERE articleId = :id") suspend fun feedText(id: Long): String?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(text: ArticleText)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(text: FeedText)
+    @Query("DELETE FROM feed_texts WHERE articleId = :id") suspend fun deleteFeedText(id: Long)
+    @Query("UPDATE articles SET tries = tries + 1 WHERE id = :id") suspend fun failed(id: Long)
+
+    /** What should be there to read but isn't: the saved ones first, and then what is new. */
+    @Query("""SELECT id FROM articles WHERE tries < :most AND (savedAt IS NOT NULL OR (readAt IS NULL AND siteId IS NOT NULL))
+        AND NOT EXISTS (SELECT 1 FROM article_texts WHERE articleId = articles.id) ORDER BY savedAt IS NULL, publishedAt DESC LIMIT 300""")
+    suspend fun withoutText(most: Int): List<Long>
+
+    /** Keeps a text, and what it tells about its article. False if that is gone by now. */
+    @Transaction
+    suspend fun storeText(text: ArticleText, change: (Article) -> Article): Boolean {
+        val article = article(text.articleId) ?: return false
+        update(listOf(change(article)))
+        insert(text)
+        deleteFeedText(article.id)
+        return true
     }
 
     /** All articles marked read, as their ids, so that it can be undone. */

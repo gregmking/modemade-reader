@@ -99,3 +99,6 @@ internal fun addressIn(text: String): HttpUrl? {
     if ("://" in url) return url.toHttpUrlOrNull()
     return "https://$url".toHttpUrlOrNull()?.takeIf { '.' in it.host && !it.host.endsWith('.') }
 }
+
+/** The first web address in a text that another app shared, which often has a title before it. */
+internal fun linkIn(text: String): HttpUrl? = Regex("""(?i)\bhttps?://\S+""").find(text.take(20_000))?.let { addressIn(it.value) } ?: addressIn(text)

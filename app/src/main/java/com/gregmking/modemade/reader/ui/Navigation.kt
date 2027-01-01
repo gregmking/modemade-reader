@@ -12,7 +12,7 @@ internal enum class Tab { New, Saved, Sites }
 
 /** A page over the tabs. [id] says which one, where there are several of its kind. */
 internal data class Place(val page: Page, val id: Long = 0) {
-    enum class Page { Site, Settings, Licenses, License }
+    enum class Page { Article, Site, Settings, Licenses, License }
     /** What the page saves, such as how far it is scrolled, goes by this. */
     val key get() = "${page.name}-$id"
 }

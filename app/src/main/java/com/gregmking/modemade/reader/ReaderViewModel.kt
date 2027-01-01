@@ -6,6 +6,10 @@ import android.util.Xml
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gregmking.modemade.reader.data.ReaderRepository
+import com.gregmking.modemade.reader.data.TextWork
+import com.gregmking.modemade.reader.data.article.ArticleLoader
+import com.gregmking.modemade.reader.data.article.Text
+import com.gregmking.modemade.reader.data.db.Article
 import com.gregmking.modemade.reader.data.db.ListedArticle
 import com.gregmking.modemade.reader.data.db.ListedSite
 import com.gregmking.modemade.reader.data.db.Site
@@ -25,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -38,6 +43,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** What came of an address that was typed. */
 sealed interface Finding {
@@ -58,12 +64,18 @@ sealed interface Happened {
     data object Exported : Happened
     data object ExportFailed : Happened
     data class Unfollowed(val title: String) : Happened
+    /** An article left the list it was in. [before] brings it back. */
+    data class Unsaved(val before: Article) : Happened
+    data class Archived(val before: Article) : Happened
+    data object Saved : Happened
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ReaderViewModel @Inject constructor(
     private val repository: ReaderRepository,
+    private val loader: ArticleLoader,
+    private val texts: TextWork,
     private val clock: Clock,
     @ApplicationContext private val context: Context,
     /** What someone asked for is finished, also when they leave. */
@@ -76,6 +88,7 @@ class ReaderViewModel @Inject constructor(
     /** Each is null until it is read. */
     val fresh: StateFlow<List<ListedArticle>?> = since.flatMapLatest { repository.fresh(it) }.keep()
     val sites: StateFlow<List<ListedSite>?> = repository.sites.keep()
+    val saved: StateFlow<List<ListedArticle>?> = repository.saved.keep()
     val isChecking: StateFlow<Boolean> = repository.isChecking
 
     private val _finding = MutableStateFlow<Finding>(Finding.None)
@@ -86,13 +99,15 @@ class ReaderViewModel @Inject constructor(
     val happened: SharedFlow<Happened> = _happened.asSharedFlow()
 
     fun site(id: Long): Flow<Site?> = repository.site(id)
+    fun article(id: Long): Flow<ListedArticle?> = repository.article(id)
+    fun text(id: Long): Flow<Text?> = repository.text(id)
     fun ofSite(id: Long): Flow<List<ListedArticle>> = repository.ofSite(id)
 
     fun arrived() {
         val now = clock.millis()
         if (leftAt?.let { now - it > AWAY_MS } == true) since.value = now
         leftAt = null
-        scope.launch { repository.checkIfOlderThan(STALE_MS) }
+        scope.launch { repository.checkIfOlderThan(STALE_MS); texts.start() }
     }
 
     fun left() { leftAt = clock.millis() }
@@ -112,11 +127,34 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
-    fun follow(site: FoundSite) { scope.launch { repository.follow(site) } }
+    fun follow(site: FoundSite) { scope.launch { repository.follow(site); texts.start() } }
     fun unfollow(site: Site) { scope.launch { repository.unfollow(site.id); _happened.emit(Happened.Unfollowed(site.title)) } }
 
     fun setRead(id: Long, isRead: Boolean) { scope.launch { repository.setRead(id, isRead) } }
-    fun setSaved(id: Long, isSaved: Boolean) { scope.launch { repository.setSaved(id, isSaved) } }
+    fun setSaved(id: Long, isSaved: Boolean) {
+        scope.launch {
+            val before = repository.articleNow(id) ?: return@launch
+            repository.setSaved(id, isSaved)
+            if (isSaved) { if (!loader.keepOffline(id)) texts.start() } else _happened.emit(Happened.Unsaved(before))
+        }
+    }
+    fun setArchived(id: Long, isArchived: Boolean) {
+        scope.launch {
+            val before = repository.articleNow(id) ?: return@launch
+            repository.setArchived(id, isArchived)
+            if (isArchived) _happened.emit(Happened.Archived(before))
+        }
+    }
+    fun restore(before: Article) { scope.launch { repository.restore(before) } }
+
+    /** Saves the page someone typed the address of. */
+    fun save(address: String) {
+        val url = address.toHttpUrlOrNull() ?: return
+        scope.launch { val page = repository.save(url, null); _happened.emit(Happened.Saved); if (!loader.load(page.id)) texts.start() }
+    }
+
+    /** Gets the text of an article that is open. It goes on when they leave. [again] asks the site once more. False if there is nothing more. */
+    suspend fun load(id: Long, again: Boolean = false): Boolean = scope.async { if (again) loader.loadAgain(id) else loader.load(id) }.await()
     fun readAll() { scope.launch { repository.readAll().takeIf { it.isNotEmpty() }?.let { _happened.emit(Happened.AllRead(it)) } } }
     fun unreadAgain(ids: List<Long>) { scope.launch { repository.unreadAgain(ids) } }
 
@@ -127,6 +165,7 @@ class ReaderViewModel @Inject constructor(
                 Happened.Imported(repository.import(feeds), feeds.size)
             } catch (_: IOException) { Happened.ImportFailed } catch (_: OpmlException) { Happened.ImportFailed } catch (_: SecurityException) { Happened.ImportFailed })
             repository.check()
+            texts.start()
         }
     }
 

@@ -47,6 +47,22 @@ data class Article(
     val readAt: Long? = null,
     val savedAt: Long? = null,
     val archivedAt: Long? = null,
+    /** How long its text is, or null until that is there. */
+    val words: Int? = null,
+    /** The site didn't give all of it. */
+    val isPartial: Boolean = false,
+    /** How often its page couldn't be reached. */
+    val tries: Int = 0,
+    /** As its page says, such as "en-US". */
+    val language: String? = null,
 ) {
     companion object { const val BEFORE = 0L }
 }
+
+/** The text of an article, as JSON of `data.article.Text`. Apart from [Article], so that lists never load it. */
+@Entity(tableName = "article_texts", foreignKeys = [ForeignKey(Article::class, ["id"], ["articleId"], onDelete = ForeignKey.CASCADE)])
+data class ArticleText(@PrimaryKey val articleId: Long, val json: String)
+
+/** HTML that came with a feed, until it has been read into an [ArticleText]. */
+@Entity(tableName = "feed_texts", foreignKeys = [ForeignKey(Article::class, ["id"], ["articleId"], onDelete = ForeignKey.CASCADE)])
+data class FeedText(@PrimaryKey val articleId: Long, val html: String)

@@ -14,6 +14,9 @@ import coil3.disk.directory
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.gregmking.modemade.reader.BuildConfig
+import com.gregmking.modemade.reader.data.TextWork
+import com.gregmking.modemade.reader.data.article.Extractor
+import com.gregmking.modemade.reader.data.article.WebViewExtractor
 import com.gregmking.modemade.reader.data.db.ReaderDao
 import com.gregmking.modemade.reader.data.db.ReaderDatabase
 import com.gregmking.modemade.web.HttpsFirst
@@ -60,6 +63,12 @@ object AppModule {
         // A damaged file starts over with the defaults instead of crashing every launch.
         corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
     ) { context.preferencesDataStoreFile("settings") }
+
+    @Provides
+    fun extractor(extractor: WebViewExtractor): Extractor = extractor
+
+    @Provides
+    fun texts(work: TextWork.Background): TextWork = work
 
     /** One client for feeds, pages and pictures. */
     @Provides @Singleton

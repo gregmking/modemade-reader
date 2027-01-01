@@ -17,6 +17,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.ModemadeReader">
 
+        <!-- The browser component that reads pages sends nothing about its use. -->
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -25,6 +30,20 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".SaveActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/save_page"
+            android:taskAffinity=""
+            android:theme="@style/Theme.ModemadeReader.Sheet">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
 

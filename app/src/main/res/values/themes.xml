@@ -9,4 +9,11 @@
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_mark</item>
         <item name="android:windowSplashScreenAnimationDuration">@integer/launch_mark_millis</item>
     </style>
+
+    <!-- The sheet that saves from other apps, over whatever was open. -->
+    <style name="Theme.ModemadeReader.Sheet">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

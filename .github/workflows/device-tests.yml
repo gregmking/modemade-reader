@@ -1,0 +1,64 @@
+# What needs a real Android: finding the article in a page with Android's own browser component.
+name: Device tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - app/src/main/assets/**
+      - app/src/main/java/com/gregmking/modemade/reader/data/article/**
+      - app/src/androidTest/**
+      - app/build.gradle.kts
+      - gradle/libs.versions.toml
+      - .github/workflows/device-tests.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: device-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  device:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Let the emulator use the hardware
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
+          test -w /dev/kvm || sudo chmod 0666 /dev/kvm
+      # The code is the same in every skin, so one of them is enough.
+      - name: Test
+        run: ./gradlew :app:readerApi34MaterialDebugAndroidTest --console=plain -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+      # Gradle can succeed without having run a test.
+      - name: Check that the tests ran
+        run: |
+          python3 - <<'PY'
+          import glob, sys, xml.etree.ElementTree as tree
+          suites = [s for f in glob.glob("app/build/outputs/androidTest-results/managedDevice/**/TEST-*.xml", recursive=True) for s in tree.parse(f).getroot().iter("testsuite")]
+          ran = sum(int(s.get("tests", 0)) - int(s.get("skipped", 0)) for s in suites)
+          print(ran, "tests ran")
+          sys.exit(ran == 0)
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: device-tests
+          path: |
+            app/build/outputs/androidTest-results/
+            app/build/reports/androidTests/
+          if-no-files-found: warn
+          retention-days: 14

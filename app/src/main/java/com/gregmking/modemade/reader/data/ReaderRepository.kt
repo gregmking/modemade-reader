@@ -1,5 +1,7 @@
 package com.gregmking.modemade.reader.data
 
+import com.gregmking.modemade.reader.data.article.ArticleJson
+import com.gregmking.modemade.reader.data.article.Text
 import com.gregmking.modemade.reader.data.db.Article
 import com.gregmking.modemade.reader.data.db.ListedArticle
 import com.gregmking.modemade.reader.data.db.ListedSite
@@ -17,6 +19,7 @@ import java.time.Clock
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -24,15 +27,21 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.serialization.SerializationException
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** How a check of all sites went. */
 data class CheckResult(val sites: Int, val failed: Int, val newIds: List<Long>)
+
+/** An article that was saved by its address, and how it was [before], or null if it wasn't there. */
+data class SavedPage(val id: Long, val before: Article?)
 
 /** The sites someone follows and everything there is to read. */
 @Singleton
@@ -110,17 +119,21 @@ class ReaderRepository @Inject constructor(private val dao: ReaderDao, private v
     private suspend fun take(site: Site, feed: Feed, now: Long): List<Long> {
         val isFirst = site.checkedAt == null
         val most = if (isFirst) FIRST_ARTICLES else MOST_AT_ONCE
-        val added = dao.store(site.copy(pageUrl = feed.pageUrl ?: site.pageUrl, checkedAt = now, isFailing = false)) { known ->
+        val added = dao.store(site.copy(pageUrl = feed.pageUrl ?: site.pageUrl, checkedAt = now, isFailing = false), feed.items.map { it.url }) { known ->
             val before = known.associateBy { it.key }
-            val (old, new) = feed.items.withIndex().partition { it.value.key in before }
+            val stray = known.filter { it.siteId == null }.associateBy { it.url }
+            fun existing(item: FeedItem) = before[item.key] ?: stray[item.url]
+            val (old, new) = feed.items.withIndex().partition { existing(it.value) != null }
             Merged(
                 // All of them are kept, or the ones left out would seem new at the next check.
                 new.mapIndexed { nth, (place, item) -> item.article(site, now, place, if (nth < most) null else Article.BEFORE) },
                 old.map { (_, item) ->
-                    val article = before.getValue(item.key)
-                    article.copy(title = item.title, url = item.url, author = item.author ?: article.author, summary = item.summary ?: article.summary,
+                    val article = checkNotNull(existing(item))
+                    article.copy(siteId = site.id, key = item.key, title = item.title, url = item.url, author = item.author ?: article.author, summary = item.summary ?: article.summary,
                         pictureUrl = item.pictureUrl ?: article.pictureUrl, siteName = site.title, seenAt = now)
-                },
+                }.distinctBy { it.id },
+                // Only what is long enough to be the whole article. The rest is on the page.
+                new.take(most).mapNotNull { (_, item) -> item.content?.takeIf { it.length in MIN_TEXT..MAX_TEXT }?.let { item.key to it } }.toMap(),
             )
         }
         return if (isFirst) emptyList() else added.filter { it.readAt == null }.map { it.id }
@@ -129,6 +142,35 @@ class ReaderRepository @Inject constructor(private val dao: ReaderDao, private v
     /** Without a date of its own, or with one that is yet to come, it is from now. Later in the feed is older. */
     private fun FeedItem.article(site: Site, now: Long, place: Int, readAt: Long?) = Article(siteId = site.id, key = key, url = url, title = title, siteName = site.title,
         author = author, summary = summary, pictureUrl = pictureUrl, publishedAt = publishedAt?.coerceAtMost(now) ?: (now - place), seenAt = now, readAt = readAt)
+
+    fun article(id: Long): Flow<ListedArticle?> = dao.listed(id)
+    fun text(id: Long): Flow<Text?> = dao.text(id).map { json -> json?.let { try { ArticleJson.decodeFromString(Text.serializer(), it) } catch (_: SerializationException) { Text(emptyList()) } } }.flowOn(Dispatchers.Default)
+
+    /** Saves the page at [url]. What is known about it until it has been loaded is [title]. */
+    suspend fun save(url: HttpUrl, title: String?): SavedPage {
+        val address = withoutTrackers(url).toString()
+        val now = clock.millis()
+        dao.articleAt(address)?.let { known ->
+            if (known.savedAt == null || known.archivedAt != null) dao.setSaved(known.id, now)
+            return SavedPage(known.id, known)
+        }
+        val host = url.host.removePrefix("www.")
+        return SavedPage(dao.insert(Article(siteId = null, key = address, url = address, title = title?.trim()?.take(300)?.ifEmpty { null } ?: address.substringAfter("://").removePrefix("www."),
+            siteName = host, publishedAt = now, seenAt = now, savedAt = now)), null)
+    }
+
+    /** Leaves everything as it was before [saved]. */
+    suspend fun undo(saved: SavedPage) {
+        restore(saved.before ?: return dao.delete(saved.id))
+    }
+
+    /** Saved and archived as it was in [before]. */
+    suspend fun restore(before: Article) {
+        dao.setSaved(before.id, before.savedAt)
+        dao.setArchived(before.id, before.archivedAt)
+    }
+
+    suspend fun articleNow(id: Long): Article? = dao.article(id)
 
     suspend fun setRead(id: Long, isRead: Boolean) = dao.setRead(listOf(id), if (isRead) clock.millis() else null)
     suspend fun readAll(): List<Long> = dao.readAll(clock.millis())
@@ -139,7 +181,16 @@ class ReaderRepository @Inject constructor(private val dao: ReaderDao, private v
     companion object {
         const val FIRST_ARTICLES = 20
         const val MOST_AT_ONCE = 30
+        private const val MIN_TEXT = 1_500
+        private const val MAX_TEXT = 500_000
         const val KEEP_READ_DAYS = 30L
         const val KEEP_UNREAD_DAYS = 90L
     }
 }
+
+/** An address as the site itself gives it, without the parts that say where a reader came from. */
+internal fun withoutTrackers(url: HttpUrl): HttpUrl = url.newBuilder().fragment(null).apply {
+    url.queryParameterNames.filter { it.lowercase().startsWith("utm_") || it.lowercase() in TRACKERS }.forEach(::removeAllQueryParameters)
+}.build()
+
+private val TRACKERS = setOf("fbclid", "gclid", "igshid", "mc_cid", "mc_eid")
