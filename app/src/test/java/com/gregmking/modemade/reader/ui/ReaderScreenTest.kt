@@ -378,6 +378,8 @@ class ReaderScreenTest {
         rule.onNodeWithText(text(R.string.skip)).performClick()
         rule.waitForIdle()
         assertEquals(false, isNew)
+        // Once the library has been read.
+        waitFor(text(R.string.sites_empty))
         rule.onNodeWithText(text(R.string.sites_empty)).assertIsDisplayed()
         isNew = true
         rule.onNodeWithText(text(R.string.welcome_add)).performClick()
