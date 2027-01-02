@@ -29,7 +29,7 @@ internal fun contentOf(saved: List<ListedArticle>, newest: ListedArticle?, begun
     val next = (begun ?: toRead.firstOrNull())?.inWidget()
     val first = toRead.map { it.inWidget() }
     val heard = now?.let { WidgetArticle(it.article.id, it.article.title, it.article.siteName, it.article.pictureUrl, null, null, it.minutesLeft, true) }
-        ?: last?.takeIf { it.article.heard > 0 }?.inWidget() ?: next?.takeIf { it.canListen } ?: first.firstOrNull { it.canListen }
+        ?: last?.takeIf { it.article.heard > 0 }?.inWidget()?.takeIf { it.canListen } ?: next?.takeIf { it.canListen } ?: first.firstOrNull { it.canListen }
     return WidgetContent(first.take(MOST_ROWS), toRead.size, newest?.inWidget(), next, heard, now?.isPlaying == true)
 }
 
