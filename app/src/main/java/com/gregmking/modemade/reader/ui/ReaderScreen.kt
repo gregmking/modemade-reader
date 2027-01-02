@@ -146,7 +146,7 @@ internal fun ReaderScreen(model: ReaderViewModel, theme: ThemeMode, setTheme: (T
                     Place.Page.Article -> ArticlePage(at.id, model, actions, look, setLook, ::openPage, { share(context, it.article.title, it.article.url) },
                         { nav.open(Place(Place.Page.Site, it), at) }, { nav.replace(Place(Place.Page.Article, it), at) }, if (isBeside && !isFull) ({ isFull = true }) else null, back)
                     Place.Page.Site -> SitePage(at.id, model, actions, back)
-                    Place.Page.Settings -> SettingsPage(theme, setTheme, look, setLook, choices, setChoices, sites?.isNotEmpty() == true, files, { nav.open(Place(Place.Page.Licenses), at) }, back)
+                    Place.Page.Settings -> SettingsPage(theme, setTheme, look, setLook, choices, setChoices, sites?.isNotEmpty() == true, files, ::openPage, { nav.open(Place(Place.Page.Licenses), at) }, back)
                     Place.Page.Licenses -> LicensesPage({ nav.open(Place(Place.Page.License, it.toLong()), at) }, back)
                     Place.Page.License -> LicensePage(at.id.toInt(), back)
                 }
