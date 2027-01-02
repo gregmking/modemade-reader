@@ -202,30 +202,70 @@ const MONEY = /\b(?:affiliate links?|(?:earn|receive|get) (?:an? )?(?:\w+ )?comm
 
 const WORK = /^(?:,.{0,60}?,)? (?:(?:covers|writes|reports)\b|(?:is|was|has been) .{0,160}?\b(?:writer|reporter|editor|journalist|correspondent|columnist|critic|reviewer|contributor|author|blogger|producer|covering|writing|reporting)\b)/i;
 
-/** Whether it introduces who wrote the article: it starts with a name from [author], or one that leads to their page. */
-function isBio(block, author) {
-  if (block.type !== "paragraph") return false;
-  const text = textOf(block).trim();
-  if (text.length > 500) return false;
+const FOLLOW = /^follow (?:topics|authors)\b/i;
+const CREDIT = /^(?:image|photo|photograph|illustration|picture|graphic)s?(?: credits?)?(?: by |: ?)/i;
+const MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
+const DATE = new RegExp(`^(?:(?:updated|published|posted)(?: on)?:? )?(?:${MONTH} \\d{1,2},? \\d{4}|\\d{1,2} ${MONTH} \\d{4}|\\d{4}-\\d\\d-\\d\\d)(?:,? (?:at )?\\d{1,2}:\\d\\d ?(?:[ap]\\.?m\\.?)?(?: [a-z]{2,4})?)?$`, "i");
+
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The names in [author], and the one that [block] starts with if it leads to their page. */
+function namesFor(block, author) {
   const names = (author || "").replace(/^by\s+/i, "").split(/\s*(?:,|&|\band\b)\s*/).filter(it => it.includes(" "));
   const first = block.text[0];
   if (/\/(?:authors?|staff|contributors?)\//.test(first?.link || "")) names.push(first.text.trim());
-  return names.some(it => it && text.toLowerCase().startsWith(it.toLowerCase()) && WORK.test(text.slice(it.length)));
+  return names.filter(Boolean);
+}
+
+/** Whether it says who wrote the article and nothing else: "Ada Field", "By Ada Field and Carl Reed". */
+function isByline(block, author) {
+  if (block.type !== "paragraph") return false;
+  const text = textOf(block).trim();
+  return text.length < 120 && (same(text.replace(/^by\s+/i, ""), (author || "").replace(/^by\s+/i, "")) || namesFor(block, author).some(it => same(text.replace(/^by\s+/i, ""), it)));
+}
+
+/** How many blocks from [at] on introduce who wrote the article. Some sites have the name in one and the rest in the next. */
+function bioAt(blocks, at, author) {
+  const short = block => block?.type === "paragraph" && textOf(block).trim().length <= 500;
+  if (!short(blocks[at])) return 0;
+  const text = textOf(blocks[at]).trim();
+  if (namesFor(blocks[at], author).some(it => text.toLowerCase().startsWith(it.toLowerCase()) && WORK.test(text.slice(it.length)))) return 1;
+  return isByline(blocks[at], author) && short(blocks[at + 1]) && WORK.test(" " + textOf(blocks[at + 1]).trim()) ? 2 : 0;
+}
+
+/** Takes out what some pages have before the article's own words: a menu's link, who wrote it and when, and lines that are there twice. */
+function trimStart(blocks, title, lead, author) {
+  // The same picture comes in many sizes, and from other servers.
+  const name = url => decodeURIComponent(new URL(url).pathname.split("/").pop().replace(/%(?![0-9a-f]{2})/gi, "%25")).replace(/-\d+x\d+(?=\.\w+$)/, "");
+  const seen = new Set();
+  let hasPicture = false;
+  for (let i = 0, left = 12; i < blocks.length && left > 0; left--) {
+    const it = blocks[i], text = textOf(it).trim();
+    if (it.type === "picture") {
+      const isLead = !hasPicture && lead && name(it.url) && name(it.url) === name(lead);
+      hasPicture = true;
+      const next = blocks[i + 1], credit = next?.type === "paragraph" && textOf(next).trim();
+      if (credit && credit.length < 160 && CREDIT.test(credit)) { it.caption ||= credit; blocks.splice(i + 1, 1); }
+      if (isLead) blocks.splice(i, 1); else i++;
+      continue;
+    }
+    if (it.type !== "paragraph" && it.type !== "heading") break;
+    const bio = bioAt(blocks, i, author);
+    if (bio) { blocks.splice(i, bio); continue; }
+    if (/^skip to (?:the )?(?:main )?content$/i.test(text) || it.type === "heading" && title && same(text, title) || isByline(it, author) || DATE.test(text) || seen.has(text.toLowerCase())) { blocks.splice(i, 1); continue; }
+    // The article has begun.
+    if (text.length >= 200) break;
+    seen.add(text.toLowerCase());
+    i++;
+  }
 }
 
 /** Takes out what sites add around an article: its title and lead again, who wrote it, and after its end lines about themselves, ads and lone links. */
 function trim(blocks, title, lead, author) {
-  const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
-  // The same picture comes in many sizes, and from other servers.
-  const name = url => decodeURIComponent(new URL(url).pathname.split("/").pop().replace(/%(?![0-9a-f]{2})/gi, "%25")).replace(/-\d+x\d+(?=\.\w+$)/, "");
-  const top = blocks.findIndex(it => it.type !== "picture");
-  if (top >= 0 && title && blocks[top].type === "heading" && same(blocks[top].text, title)) blocks.splice(top, 1);
-  if (lead && blocks[0]?.type === "picture" && name(blocks[0].url) && name(blocks[0].url) === name(lead)) blocks.shift();
-  // Some sites introduce the author first. Only what comes before the article's own words can be that.
-  for (let i = 0; i < Math.min(blocks.length, 4); i++) {
-    if (isBio(blocks[i], author)) blocks.splice(i--, 1);
-    else if (blocks[i].type !== "picture") break;
-  }
+  trimStart(blocks, title, lead, author);
+  // What can be followed is listed after the article, one short line each.
+  const follow = blocks.findIndex((it, i) => i > 0 && i >= blocks.length - 12 && it.type === "paragraph" && FOLLOW.test(textOf(it)) && blocks.slice(i + 1).every(after => textOf(after).length < 60));
+  if (follow > 0) blocks.length = follow;
   // Where the site says how it earns its money the article is over, and who wrote it may follow.
   const money = blocks.findIndex((it, i) => i > 2 && i >= blocks.length - 4 && it.type === "paragraph" && textOf(it).length < 320 && MONEY.test(textOf(it)));
   if (money > 0) blocks.length = money;
@@ -233,7 +273,9 @@ function trim(blocks, title, lead, author) {
     const last = blocks[blocks.length - 1];
     if (!last) break;
     const text = textOf(last);
-    const isAside = isBio(last, author) || last.type === "paragraph" && (text.length < 320 && ASIDE.test(text) || text.length < 160 && last.text.every(it => it.link || !it.text.trim()))
+    const at = blocks.length - 1, bio = bioAt(blocks, at, author) || (at > 1 && bioAt(blocks, at - 1, author) === 2 ? 2 : 0);
+    if (bio) { blocks.length -= bio; continue; }
+    const isAside = at > 0 && isByline(last, author) || last.type === "paragraph" && (text.length < 320 && ASIDE.test(text) || text.length < 160 && last.text.every(it => it.link || !it.text.trim()))
       // More to read or to buy.
       || last.type === "points" && blocks.length > 4 && last.items.every(it => it[0].link)
       // A picture that leads somewhere else, and not to itself in full size.
