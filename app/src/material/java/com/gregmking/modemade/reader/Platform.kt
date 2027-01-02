@@ -67,4 +67,4 @@ internal fun PlatformWelcomeGround() = Unit
 
 /** An open book on a shape that slowly turns. */
 @Composable
-internal fun PlatformWelcomeArt() = MaterialWelcomeArt { Image(painterResource(R.drawable.ic_launcher_monochrome), null, Modifier.requiredSize(400.dp), colorFilter = ColorFilter.tint(Modemade.tokens.colors.accent)) }
+internal fun PlatformWelcomeArt() = MaterialWelcomeArt { Image(painterResource(R.drawable.ic_launcher_monochrome), null, Modifier.requiredSize(312.dp), colorFilter = ColorFilter.tint(Modemade.tokens.colors.accent)) }
