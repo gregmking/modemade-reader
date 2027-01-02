@@ -84,6 +84,9 @@ class ExtractorTest {
         assertEquals(listOf(long, long, long), texts("$bio<p>$long</p><p>$long</p><p>$long</p>$follow"))
         assertEquals(listOf("Look up before dawn.", long, long), texts("""<div><p><a href="#content">Skip to main content</a></p></div><p>Look up before dawn.</p><p>Look up before dawn.</p><div>by Ada Field</div>
             <div>Jan 1, 2027, 6:03 PM UTC</div>$bio<p>$long</p><p>$long</p>$follow"""))
+        assertEquals(listOf(long, long), texts("<p>$long</p><p>$long</p><div>Ada Field</div><div>Digital Editorial Intern</div><div>Ada joined in 2025 after she finished school. See full bio</div>"))
+        assertEquals(listOf(long, long), texts("<p>$long</p><p>$long</p><p>Ada Field tests telescopes at Almanac. Her reporting has ... Read More</p><div>More from Shopping</div>"))
+        assertEquals(listOf(long, long, "Ada Field", "Correction: the night was the third."), texts("<p>$long</p><p>$long</p><p>Ada Field</p><p>Correction: the night was the third.</p>"))
         // The same words in an article stay.
         val kept = listOf("Ada Field saw the first one from her roof.", "Jan 1, 2027, was a clear night.", long, "Follow topics you care about, said the editor.", long, "Look up.", long, "Look up.")
         assertEquals(kept, texts(kept.joinToString("") { "<p>$it</p>" }))

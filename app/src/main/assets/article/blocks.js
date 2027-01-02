@@ -233,6 +233,18 @@ function bioAt(blocks, at, author) {
   return isByline(blocks[at], author) && short(blocks[at + 1]) && WORK.test(" " + textOf(blocks[at + 1]).trim()) ? 2 : 0;
 }
 
+const MORE = /(?:see full bio|read more|read full bio)\W*$/i;
+
+/** Where the lines about who wrote it begin after the end, or -1: the name, then at most a job, a few words about them and links. */
+function aboutAuthor(blocks, author) {
+  const text = block => textOf(block).trim();
+  const starts = (it, i) => isByline(it, author) || bioAt(blocks, i, author) > 0
+    || it.type === "paragraph" && text(it).length < 1000 && MORE.test(text(it)) && namesFor(it, author).some(name => text(it).toLowerCase().startsWith(name.toLowerCase()));
+  const follows = it => it.type === "heading" || it.type === "points" && it.items.every(item => item[0].link)
+    || it.type === "paragraph" && (text(it).length < 60 && !/[.!?\u2026"\u201d]$/.test(text(it)) || text(it).length < 1000 && MORE.test(text(it)) || text(it).length <= 500 && WORK.test(" " + text(it)));
+  return blocks.findIndex((it, i) => i > 1 && i >= blocks.length - 6 && starts(it, i) && blocks.slice(i + 1).every(follows));
+}
+
 /** Takes out what some pages have before the article's own words: a menu's link, who wrote it and when, and lines that are there twice. */
 function trimStart(blocks, title, lead, author) {
   // The same picture comes in many sizes, and from other servers.
@@ -266,6 +278,8 @@ function trim(blocks, title, lead, author) {
   // What can be followed is listed after the article, one short line each.
   const follow = blocks.findIndex((it, i) => i > 0 && i >= blocks.length - 12 && it.type === "paragraph" && FOLLOW.test(textOf(it)) && blocks.slice(i + 1).every(after => textOf(after).length < 60));
   if (follow > 0) blocks.length = follow;
+  const about = aboutAuthor(blocks, author);
+  if (about > 0) blocks.length = about;
   // Where the site says how it earns its money the article is over, and who wrote it may follow.
   const money = blocks.findIndex((it, i) => i > 2 && i >= blocks.length - 4 && it.type === "paragraph" && textOf(it).length < 320 && MONEY.test(textOf(it)));
   if (money > 0) blocks.length = money;
