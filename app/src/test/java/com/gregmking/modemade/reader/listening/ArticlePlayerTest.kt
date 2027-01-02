@@ -73,7 +73,18 @@ class ArticlePlayerTest {
         player.clearMediaItems(); idle()
         assertTrue(voices[1].isClosed)
         assertEquals(0, player.mediaItemCount)
-        assertEquals("Nothing is left behind", 0, File(context.cacheDir, "listening").list()?.size ?: 0)
+        waitFor("nothing is left behind") { File(context.cacheDir, "listening").list().isNullOrEmpty() }
+    }
+    @Test fun aSentenceThatIsReadyTooLateIsNotKept() {
+        val folder = File(context.cacheDir, "listening/late")
+        lateinit var recording: Recording
+        val slow = object : Voice {
+            override fun write(text: String, into: File) { recording.close(); folder.mkdirs(); into.writeText("late") }
+            override fun close() = Unit
+        }
+        recording = Recording(MediaItem.EMPTY, script, 0, slow, folder)
+        recording.file(recording.parts[0].localConfiguration!!.uri)
+        assertFalse(folder.exists())
     }
     @Test fun nothingToReadIsNoItem() { open("0"); assertEquals(0, player.mediaItemCount) }
     @Test fun aVoiceThatDoesNotWorkIsAnError() {

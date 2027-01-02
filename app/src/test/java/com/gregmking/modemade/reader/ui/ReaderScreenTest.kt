@@ -418,6 +418,15 @@ class ReaderScreenTest {
 
     @Test
     @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-240dpi")
+    fun `on a wide screen the first picture leaves room for what is below it`() {
+        fill(); show()
+        waitFor("The small phone")
+        rule.onNodeWithText("The small phone", substring = true).assertIsDisplayed()
+        draw("wide-new")
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w1280dp-h800dp-land-240dpi")
     fun `on a wide screen an article stands beside its list`() {
         fillSaved()
         show(Tab.Saved)

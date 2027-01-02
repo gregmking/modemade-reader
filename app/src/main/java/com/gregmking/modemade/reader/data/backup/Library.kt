@@ -64,8 +64,9 @@ internal fun Site.kept() = KeptSite(feedUrl, title, pageUrl, iconUrl, addedAt, i
 internal fun KeptSite.asSite() = Site(feedUrl = feedUrl, title = title, pageUrl = pageUrl, iconUrl = iconUrl, addedAt = addedAt, isNotifying = isNotifying)
 
 internal fun Article.kept(feedUrl: String?) = KeptArticle(feedUrl, key, url, title, siteName, author, summary, pictureUrl, publishedAt, readAt, savedAt, archivedAt, words, isPartial, progress, place, placeOffset, heard, language)
+/** Without [KeptArticle.words], which an article only has once its text is there. */
 internal fun KeptArticle.asArticle(siteId: Long?, now: Long) = Article(siteId = siteId, key = key, url = url, title = title, siteName = siteName, author = author, summary = summary, pictureUrl = pictureUrl,
-    publishedAt = publishedAt, seenAt = now, readAt = readAt, savedAt = savedAt, archivedAt = archivedAt, words = words, progress = progress, place = place, placeOffset = placeOffset, heard = heard, language = language)
+    publishedAt = publishedAt, seenAt = now, readAt = readAt, savedAt = savedAt, archivedAt = archivedAt, progress = progress, place = place, placeOffset = placeOffset, heard = heard, language = language)
 
 /** One that is here already, with what the backup knows more about it. What was done here since stands. */
 internal fun Article.with(kept: KeptArticle): Article {

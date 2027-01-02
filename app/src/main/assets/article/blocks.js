@@ -200,14 +200,32 @@ const textOf = block => block.text ? (typeof block.text === "string" ? block.tex
 const ASIDE = /\b(?:affiliate|newsletter|preferred source|subscribe (?:to|now)|sign up (?:for|to)|follow (?:us|me|him|her|them)\b|follow \w+:|you can (?:contact|reach)|got a (?:news )?tip|disclosure:|ftc:|join (?:our|us) )/i;
 const MONEY = /\b(?:affiliate links?|(?:earn|receive|get) (?:an? )?(?:\w+ )?commission)\b/i;
 
-/** Takes out what sites add around an article: its title and lead again, and after its end lines about themselves, ads and lone links. */
-function trim(blocks, title, lead) {
+const WORK = /^(?:,.{0,60}?,)? (?:(?:covers|writes|reports)\b|(?:is|was|has been) .{0,160}?\b(?:writer|reporter|editor|journalist|correspondent|columnist|critic|reviewer|contributor|author|blogger|producer|covering|writing|reporting)\b)/i;
+
+/** Whether it introduces who wrote the article: it starts with a name from [author], or one that leads to their page. */
+function isBio(block, author) {
+  if (block.type !== "paragraph") return false;
+  const text = textOf(block).trim();
+  if (text.length > 500) return false;
+  const names = (author || "").replace(/^by\s+/i, "").split(/\s*(?:,|&|\band\b)\s*/).filter(it => it.includes(" "));
+  const first = block.text[0];
+  if (/\/(?:authors?|staff|contributors?)\//.test(first?.link || "")) names.push(first.text.trim());
+  return names.some(it => it && text.toLowerCase().startsWith(it.toLowerCase()) && WORK.test(text.slice(it.length)));
+}
+
+/** Takes out what sites add around an article: its title and lead again, who wrote it, and after its end lines about themselves, ads and lone links. */
+function trim(blocks, title, lead, author) {
   const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
   // The same picture comes in many sizes, and from other servers.
   const name = url => decodeURIComponent(new URL(url).pathname.split("/").pop().replace(/%(?![0-9a-f]{2})/gi, "%25")).replace(/-\d+x\d+(?=\.\w+$)/, "");
   const top = blocks.findIndex(it => it.type !== "picture");
   if (top >= 0 && title && blocks[top].type === "heading" && same(blocks[top].text, title)) blocks.splice(top, 1);
   if (lead && blocks[0]?.type === "picture" && name(blocks[0].url) && name(blocks[0].url) === name(lead)) blocks.shift();
+  // Some sites introduce the author first. Only what comes before the article's own words can be that.
+  for (let i = 0; i < Math.min(blocks.length, 4); i++) {
+    if (isBio(blocks[i], author)) blocks.splice(i--, 1);
+    else if (blocks[i].type !== "picture") break;
+  }
   // Where the site says how it earns its money the article is over, and who wrote it may follow.
   const money = blocks.findIndex((it, i) => i > 2 && i >= blocks.length - 4 && it.type === "paragraph" && textOf(it).length < 320 && MONEY.test(textOf(it)));
   if (money > 0) blocks.length = money;
@@ -215,7 +233,7 @@ function trim(blocks, title, lead) {
     const last = blocks[blocks.length - 1];
     if (!last) break;
     const text = textOf(last);
-    const isAside = last.type === "paragraph" && (text.length < 320 && ASIDE.test(text) || text.length < 160 && last.text.every(it => it.link || !it.text.trim()))
+    const isAside = isBio(last, author) || last.type === "paragraph" && (text.length < 320 && ASIDE.test(text) || text.length < 160 && last.text.every(it => it.link || !it.text.trim()))
       // More to read or to buy.
       || last.type === "points" && blocks.length > 4 && last.items.every(it => it[0].link)
       // A picture that leads somewhere else, and not to itself in full size.
@@ -264,7 +282,7 @@ function readPage(page, url) {
   blocks.walk(article.content);
   blocks.flush();
   const title = article.title || about.title;
-  trim(blocks.list, title, about.lead?.url);
+  trim(blocks.list, title, about.lead?.url, article.byline);
   return JSON.stringify({ ...about, title, site: about.site || article.siteName, author: article.byline, summary: article.excerpt, published: about.published || article.publishedTime,
     language: about.language || article.lang, blocks: blocks.list, words: count(blocks.list) });
 }

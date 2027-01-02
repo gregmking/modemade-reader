@@ -145,6 +145,8 @@ class BackupTest {
         assertTrue(snapshot(new).begin())
         assertEquals(.4f, new.at("https://almanac.example/begun").progress)
         assertFalse(new.dao.hasText(new.at("https://almanac.example/begun").id))
+        // Nothing offers to read it aloud until its text is here again.
+        assertEquals(null, new.at("https://almanac.example/begun").words)
         assertEquals(listOf(new.at("https://almanac.example/begun").id, new.at("https://almanac.example/single").id).toSet(), new.dao.withoutText(3).toSet())
         assertFalse(snapshot(new).begin())
     }
@@ -171,6 +173,8 @@ class BackupTest {
         new.backup.read(out.toByteArray().inputStream())
         assertNotNull(new.dao.articleAt("https://almanac.example/begun"))
         assertFalse(new.dao.hasText(new.at("https://almanac.example/begun").id))
+        // Nothing offers to read it aloud until its text is here again.
+        assertEquals(null, new.at("https://almanac.example/begun").words)
     }
 
     @Test fun `the app says who makes its backup`() {

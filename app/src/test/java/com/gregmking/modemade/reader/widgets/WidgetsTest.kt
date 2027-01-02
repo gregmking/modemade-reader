@@ -138,6 +138,8 @@ class WidgetsTest {
 
     @Test fun `listening goes on where it stopped, and skips what has no words yet`() {
         assertEquals(3L, contentOf(saved, null, begun, null, saved[2].let { it.copy(article = it.article.copy(heard = 4)) }).heard?.id)
+        // Brought back by Android, without its text.
+        assertEquals(8L, contentOf(saved, null, begun, null, saved[2].let { it.copy(article = it.article.copy(heard = 4, words = null)) }).heard?.id)
         // Heard to its end.
         assertEquals(8L, contentOf(saved, null, begun, null, saved[2]).heard?.id)
         assertEquals(2L, contentOf(listOf(listed(1, "No words", "CNET", words = null), saved[1]), null, null, null, null).heard?.id)

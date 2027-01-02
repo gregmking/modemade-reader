@@ -48,7 +48,11 @@ class Recording(var item: MediaItem, val script: Script, val startAt: Int, priva
             voice.write(script.sentences[at].text, part)
             if (!part.renameTo(file)) throw IOException("No space")
             return file
-        } finally { one.unlock() }
+        } finally {
+            // Closing may have cleared the folder before this sentence was in it.
+            if (isClosed) folder.deleteRecursively()
+            one.unlock()
+        }
     }
 
     override fun close() {
