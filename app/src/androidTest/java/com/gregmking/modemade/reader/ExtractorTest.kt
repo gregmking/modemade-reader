@@ -74,6 +74,24 @@ class ExtractorTest {
         assertTrue(first("Carl Reed is a writer who covers the sea, and he has seen them every year since 1990.").startsWith("Carl Reed"))
     }
 
+    /** The name and the rest in two paragraphs, a menu's link, a lead that is there twice, and what can be followed at the end. */
+    @Test fun whatSitesPutAroundAnArticleIsLeftOut() {
+        val bio = "<div><p>Ada Field</p><p>is a news writer who covers the night sky. Previously, she was an editor at Almanac.</p></div>"
+        val follow = "<p>Follow topics and authors from this story to see more like this in your personalized homepage feed.</p><div><p>Ada Field</p></div><div><p>Carl Reed</p></div>"
+        fun texts(body: String) = page("""<html><head><title>The Quadrantids</title><meta name="author" content="Ada Field"></head><body><article>$body</article></body></html>""").blocks
+            .map { block -> (block as Block.Paragraph).text.joinToString("") { it.text } }
+        val long = sentence.repeat(3).trim()
+        assertEquals(listOf(long, long, long), texts("$bio<p>$long</p><p>$long</p><p>$long</p>$follow"))
+        assertEquals(listOf("Look up before dawn.", long, long), texts("""<div><p><a href="#content">Skip to main content</a></p></div><p>Look up before dawn.</p><p>Look up before dawn.</p><div>by Ada Field</div>
+            <div>Jan 1, 2027, 6:03 PM UTC</div>$bio<p>$long</p><p>$long</p>$follow"""))
+        assertEquals(listOf(long, long), texts("<p>$long</p><p>$long</p><div>Ada Field</div><div>Digital Editorial Intern</div><div>Ada joined in 2025 after she finished school. See full bio</div>"))
+        assertEquals(listOf(long, long), texts("<p>$long</p><p>$long</p><p>Ada Field tests telescopes at Almanac. Her reporting has ... Read More</p><div>More from Shopping</div>"))
+        assertEquals(listOf(long, long, "Ada Field", "Correction: the night was the third."), texts("<p>$long</p><p>$long</p><p>Ada Field</p><p>Correction: the night was the third.</p>"))
+        // The same words in an article stay.
+        val kept = listOf("Ada Field saw the first one from her roof.", "Jan 1, 2027, was a clear night.", long, "Follow topics you care about, said the editor.", long, "Look up.", long, "Look up.")
+        assertEquals(kept, texts(kept.joinToString("") { "<p>$it</p>" }))
+    }
+
     @Test fun aPageThatCostsMoneySaysSo() {
         val page = page("""<html><head><script type="application/ld+json">{"@type":"NewsArticle","isAccessibleForFree":"False"}</script></head><body><article><p>${sentence.repeat(4)}</p></article></body></html>""")
         assertFalse(page.isFree)

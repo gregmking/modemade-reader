@@ -200,7 +200,7 @@
     <string name="about">About</string>
     <string name="licenses">Open-source licenses</string>
     <string name="feedback">Send feedback</string>
-    <string name="privacy">Privacy</string>
+    <string name="privacy">Privacy policy</string>
     <string name="link_failed">No app can open this link</string>
 
     <string name="widget_saved_description">What to read next</string>
