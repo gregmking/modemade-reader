@@ -26,3 +26,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "ModemadeReader"
 include(":app")
+include(":baselineprofile")
