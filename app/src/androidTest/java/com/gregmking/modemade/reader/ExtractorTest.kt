@@ -67,6 +67,13 @@ class ExtractorTest {
         ), page.blocks)
     }
 
+    @Test fun whoWroteItIsNotPartOfTheText() {
+        fun first(bio: String) = (page("""<html><head><title>The Quadrantids</title><meta name="author" content="Ada Field"></head><body><article><h1>The Quadrantids</h1><div><p>$bio</p></div>
+            <p>${sentence.repeat(3)}</p><p>${sentence.repeat(3)}</p><p>${sentence.repeat(3)}</p></article></body></html>""").blocks.first() as Block.Paragraph).text.first().text
+        assertTrue(first("Ada Field is a news writer who covers the night sky. Previously, she was an editor.").startsWith("The Quadrantids are"))
+        assertTrue(first("Carl Reed is a writer who covers the sea, and he has seen them every year since 1990.").startsWith("Carl Reed"))
+    }
+
     @Test fun aPageThatCostsMoneySaysSo() {
         val page = page("""<html><head><script type="application/ld+json">{"@type":"NewsArticle","isAccessibleForFree":"False"}</script></head><body><article><p>${sentence.repeat(4)}</p></article></body></html>""")
         assertFalse(page.isFree)
